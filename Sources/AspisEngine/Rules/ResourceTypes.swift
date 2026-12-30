@@ -19,16 +19,25 @@ public struct ResourceTypes: OptionSet, Hashable, Sendable {
     static let documents: Self = [.page, .frame]
     static let all = Self(rawValue: 1 << 14 - 1)
 
-    /// For WebKit a page and a frame are the same type, told apart by the context they are loaded in.
+    /// Those for pages and frames. WebKit also has one name for both.
     private static let webKitNames = [
-        "document", "document", "fetch", "font", "image", "media", "other", "ping", "popup", "raw", "script", "style-sheet", "svg-document", "websocket"
+        "top-document", "child-document", "fetch", "font", "image", "media", "other", "ping", "popup", "raw", "script", "style-sheet", "svg-document", "websocket"
     ]
 
-    /// The names in WebKit, each once and in order.
+    /// The names in WebKit, in order. Those for only pages or only frames are too new for iOS 18.0: it would refuse all rules of the blocker.
     var webKitNames: [String] {
-        var names: [String] = []
-        for (bit, name) in Self.webKitNames.enumerated() where rawValue & 1 << bit != 0 && names.last != name { names.append(name) }
-        return names
+        let areBoth = isSuperset(of: .documents)
+        let others = areBoth ? subtracting(.documents) : self
+        return (areBoth ? ["document"] : []) + Self.webKitNames.enumerated().filter { others.rawValue & 1 << $0.offset != 0 }.map(\.element)
+    }
+
+    /// How an older WebKit tells pages from frames: the type `document` with this context.
+    var loadContext: String? {
+        switch self {
+        case .page: "top-frame"
+        case .frame: "child-frame"
+        default: nil
+        }
     }
 }
 
@@ -36,10 +45,4 @@ public struct ResourceTypes: OptionSet, Hashable, Sendable {
 public enum LoadType: String, Sendable, Hashable {
     case firstParty = "first-party"
     case thirdParty = "third-party"
-}
-
-/// The kind of frame a content blocker's rule is about.
-enum LoadContext: String {
-    case topFrame = "top-frame"
-    case childFrame = "child-frame"
 }

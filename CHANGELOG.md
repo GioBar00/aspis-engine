@@ -8,6 +8,8 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0.0 every ne
   An iPhone 12 Pro Max needs 0.6 instead of 5 seconds.
 - `||münchen.example^` also blocks the page itself, as the same rule for an ASCII name always did.
 - A host that a blocker blocks whole takes one rule there. Others for it and for hosts below are left away, so more fits into full blockers.
+- From iOS 26 and macOS 26 on, a block for files and frames is one rule instead of two. With simpler patterns for hosts, what Safari makes of 12 usual
+  lists is a fifth smaller: 170 instead of 210 MB. `SafariRuleCompiler(knowsFrames:)` chooses between the two forms.
 - The report names each procedural selector that is left out, and procedural and scriptlet rules whose only websites cannot be read.
 - `##svg|a` and `:lang("en)` are left out. Safari does not know such selectors, and would drop others with them.
 - `SafariContentBlockerRule.json` is a rule as Safari reads it, in place of `CompiledSlotPayload.encoded`.

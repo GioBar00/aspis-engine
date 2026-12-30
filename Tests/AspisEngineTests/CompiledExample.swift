@@ -47,7 +47,7 @@ struct CompiledExample: Sendable {
     func compiled() throws -> [String] {
         let lists = lists
         let paused = setting("paused: ")?.components(separatedBy: ", ") ?? []
-        let safari = SafariRuleCompiler().compile(parsedLists: lists, paused: .everywhere(paused))
+        let safari = SafariRuleCompiler(knowsFrames: true).compile(parsedLists: lists, paused: .everywhere(paused))
         var lines: [String] = []
         for slot in ContentBlockerSlot.allCases {
             guard let payload = safari.payloads[slot], !payload.isSentinelOnly else { continue }

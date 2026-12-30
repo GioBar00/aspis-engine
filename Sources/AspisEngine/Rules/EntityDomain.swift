@@ -47,13 +47,13 @@ public struct EntityDomain: Hashable, Sendable, Comparable {
 
     /// A WebKit `url-filter` matching URLs on this entity's hosts and their subdomains.
     public var urlFilter: String {
-        startOfAddress + "[:/?#]"
+        startOfAddress + WebKitRegexTranslator.endOfHost
     }
 
     /// The same up to the end of the host's name.
     var startOfAddress: String {
         let escaped = name.replacingOccurrences(of: ".", with: "\\.")
-        return "^[^:]+://+([^:/?#]+\\.)?\(escaped)\\.[^:/?#.]+(\\.[^:/?#.]+)?"
+        return WebKitRegexTranslator.startOfHost + "\(escaped)\\.[^:/.]+(\\.[^:/.]+)?"
     }
 
     /// The entities `host` belongs to, as `name.*`: `www.google.co.uk` gives `www.google.*` and `google.*`, among
