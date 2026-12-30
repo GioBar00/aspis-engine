@@ -14,7 +14,7 @@ It runs on the device alone: it loads, stores and shows nothing. It never runs c
 ## Use
 
 ```swift
-.package(url: "https://github.com/GioBar00/aspis-engine", exact: "0.1.0")
+.package(url: "https://github.com/GioBar00/aspis-engine", exact: "0.2.0")
 ```
 
 Until 1.0.0 the interface may change with every version, so name one exactly. It needs Swift 6.2 (Xcode 26) and iOS 18, macOS 15 or visionOS 2.
