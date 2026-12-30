@@ -65,10 +65,12 @@ public enum WebKitRegexTranslator {
     }
 
     /// The host that a `||host…` pattern is about, whatever path follows it.
-    static func anchoredHost(of pattern: String) -> String? {
+    /// - Parameter hasEnd: Whether something has to follow: `||ads.example` is also about `ads.example.com`.
+    static func anchoredHost(of pattern: String, hasEnd: Bool = false) -> String? {
         pattern.withBytes { pattern -> String? in
             guard pattern.starts(with: "||") else { return nil }
             let end = pattern.firstIndex(from: 2) { endsHost($0) && $0 != .hash } ?? pattern.count
+            if hasEnd, end == pattern.count || pattern[end] == .bar { return nil }
             return end < pattern.count && pattern[end] == .star ? nil : domain(pattern.extracting(2..<end))
         }
     }

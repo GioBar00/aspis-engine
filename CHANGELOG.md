@@ -5,12 +5,15 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0.0 every ne
 ## [Unreleased]
 
 - Compiling takes about a ninth of the time: 0.25 instead of 2.2 seconds for 12 usual lists on an M5, with little more than half the memory.
-  The rules stay the same.
+  An iPhone 12 Pro Max needs 0.6 instead of 5 seconds.
+- `||münchen.example^` also blocks the page itself, as the same rule for an ASCII name always did.
+- A host that a blocker blocks whole takes one rule there. Others for it and for hosts below are left away, so more fits into full blockers.
+- The report names each procedural selector that is left out, and procedural and scriptlet rules whose only websites cannot be read.
 - `##svg|a` and `:lang("en)` are left out. Safari does not know such selectors, and would drop others with them.
 - `SafariContentBlockerRule.json` is a rule as Safari reads it, in place of `CompiledSlotPayload.encoded`.
 - `CSSSelectorValidator.isChunkSafe` is no longer public.
 - Building needs Swift 6.2, which comes with Xcode 26. The compiler now also checks memory safety.
-- New types for what a rule says: `SiteList` for its websites, `ResourceTypes` and `Modifier` for its options. Procedural rules are `CosmeticRule`s too.
+- New types for what a rule says: `SiteList` for its websites, `ResourceTypes` and `Modifier` for its options. A procedural rule is a `ProceduralRule`.
   A rule keeps neither its text nor its blocker, and a list counts what it left out in `skipped`.
 - `FilterListMetadata(of:)` reads the header of a list, in place of `FilterPreprocessor.extractMetadata(from:)`.
 

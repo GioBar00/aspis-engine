@@ -22,6 +22,8 @@ struct SafariPart: Sendable {
 
     let slot: ContentBlockerSlot
     let exceptions: Exceptions
+    /// Those of its blocker, while the part is made. They take too much memory to keep.
+    private(set) var blockedHosts: BlockedHosts?
 
     var blocks: [WrittenRule] = []
     var importantBlocks: [WrittenRule] = []
@@ -34,19 +36,22 @@ struct SafariPart: Sendable {
     private(set) var skipped: [SkipReason: Int] = [:]
     var writer = JSONWriter()
 
-    init(_ source: Source, slot: ContentBlockerSlot, exceptions: Exceptions) {
+    init(_ source: Source, slot: ContentBlockerSlot, exceptions: Exceptions, blockedHosts: BlockedHosts?) {
         self.slot = slot
+        self.blockedHosts = blockedHosts
         self.exceptions = exceptions
         switch source {
         case .hosts(let hosts): for host in hosts { add(host) }
         case .network(let rules): for rule in rules where !rule.isBadFilter { add(rule) }
         case .hiding(let rules): for rule in rules where !rule.isException { add(rule) }
         }
+        self.blockedHosts = nil
     }
 
     /// The parts of a list, in its order.
-    static func sources(of list: ParsedFilterList, size: Int = 512) -> [Source] {
-        list.hosts.parts(of: size).map(Source.hosts) + list.networkRules.parts(of: size).map(Source.network)
+    static func sources(of list: ParsedFilterList) -> [Source] {
+        let size = 512
+        return list.hosts.parts(of: size).map(Source.hosts) + list.networkRules.parts(of: size).map(Source.network)
             + list.cosmeticRules.parts(of: size).map(Source.hiding)
     }
 
@@ -58,6 +63,7 @@ struct SafariPart: Sendable {
     private mutating func add(_ host: String) {
         guard !exceptions.badFilters.domains.contains(host) else { return skip(.cancelledByBadFilter) }
         names.append(.block(host, isDeliberate: true, isImportant: false))
+        if blockedHosts?.coverParent(of: host) == true { return }
         blocks.append(written(.init(trigger: .init(urlFilter: WebKitRegexTranslator.regexForDomain(host)), action: .init(type: .block))))
     }
 }

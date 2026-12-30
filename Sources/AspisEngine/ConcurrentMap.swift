@@ -29,3 +29,9 @@ extension Array {
         stride(from: 0, to: count, by: size).map { self[$0..<Swift.min($0 + size, count)] }
     }
 }
+
+/// Two steps that do not need each other, at the same time.
+func concurrently<First: Sendable, Second: Sendable>(_ first: @Sendable () -> First, _ second: @Sendable () -> Second) -> (First, Second) {
+    let results = [true, false].concurrentMap { isFirst -> (First?, Second?) in isFirst ? (first(), nil) : (nil, second()) }
+    return (results[0].0!, results[1].1!)
+}

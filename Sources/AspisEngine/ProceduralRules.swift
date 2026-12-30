@@ -32,12 +32,11 @@ struct ProceduralRules {
         let sortedSitesWithoutGeneric = sitesWithoutGeneric.sortedOrNil
         let sitesWithoutSpecific = SiteExceptions(exemptSites.union(hideExceptions.specificHosts))
 
-        let outcomes = rules.filter { !$0.isException && !$0.sites.widensInExtension }.concurrentMap(chunk: 32) { rule -> Outcome in
+        let outcomes = rules.filter { !$0.isException }.concurrentMap(chunk: 32) { rule -> Outcome in
             let exception = exceptions[rule.selector]
             if exception?.sites.isEverywhere == true { return .none }
-            guard let chains = ProceduralSelectorParser.chains(of: rule.selector) else { return .none }
             func compiled(excluding sites: [String]?) -> [CompiledProceduralRule] {
-                chains.map { .init(raw: "##\(rule.selector)", baseSelector: $0.baseSelector, steps: $0.steps, excludedDomains: sites) }
+                rule.chains.map { .init(raw: "##\(rule.selector)", baseSelector: $0.baseSelector, steps: $0.steps, excludedDomains: sites) }
             }
 
             var includes = rule.sites.includedKeys
@@ -52,8 +51,6 @@ struct ProceduralRules {
             let excludes = rule.sites.excludedKeys
 
             if includes.isEmpty {
-                // Only allow global procedural rules with a concrete, non-wildcard base selector
-                guard chains.allSatisfy({ !$0.baseSelector.isEmpty && $0.baseSelector != "*" }) else { return .none }
                 let own = Set(excludes).union(exception?.names ?? [])
                 return .global(compiled(excluding: own.isEmpty ? sortedSitesWithoutGeneric : own.union(sitesWithoutGeneric).sorted()))
             }
@@ -75,9 +72,9 @@ struct ProceduralRules {
         }
     }
 
-    private static func exceptions(in rules: some Sequence<CosmeticRule>) -> [String: Exception] {
+    private static func exceptions(in rules: some Sequence<ProceduralRule>) -> [String: Exception] {
         var exceptions: [String: Exception] = [:]
-        for rule in rules where !rule.sites.widensInExtension {
+        for rule in rules {
             var exception = exceptions[rule.selector] ?? .init()
             let names = rule.sites.includedKeys, others = rule.sites.excludedKeys
             if !names.isEmpty {

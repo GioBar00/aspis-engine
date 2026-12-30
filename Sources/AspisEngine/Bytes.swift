@@ -18,7 +18,15 @@ extension String {
 
     /// Whether this text is in it, compared byte by byte. `contains("()")` compares characters, which takes far longer.
     func containsText(_ text: String) -> Bool {
-        withBytes { bytes in bytes.indices.contains { bytes.has(text, at: $0) } }
+        guard let first = text.utf8.first else { return true }
+        return withBytes { bytes in
+            var place = bytes.firstIndex(of: first)
+            while let start = place {
+                if bytes.has(text, at: start) { return true }
+                place = bytes.firstIndex(of: first, from: start + 1)
+            }
+            return false
+        }
     }
 
     init(_ bytes: Bytes) {

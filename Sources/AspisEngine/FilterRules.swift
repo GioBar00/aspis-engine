@@ -101,6 +101,15 @@ public struct CosmeticRule: Hashable, Sendable {
     public let sites: SiteList
 }
 
+/// A rule about parts of a page that only Aspis: Extra can find, such as `##.post:has-text(Ad)`.
+public struct ProceduralRule: Hashable, Sendable {
+    public let selector: String
+    /// What the selector says, for each of its alternatives.
+    let chains: [CompiledProceduralChain]
+    public let isException: Bool
+    public let sites: SiteList
+}
+
 /// A rule that runs a scriptlet: `domain##+js(name, arg1, arg2)`.
 public struct ScriptletRule: Hashable, Sendable {
     public let name: String
@@ -136,8 +145,7 @@ public struct ParsedFilterList: Sendable {
     public internal(set) var networkRules: [NetworkRule] = []
     /// Those that Safari itself can apply.
     public internal(set) var cosmeticRules: [CosmeticRule] = []
-    /// Those for Aspis: Extra, such as `##.post:has-text(Ad)`.
-    public internal(set) var proceduralRules: [CosmeticRule] = []
+    public internal(set) var proceduralRules: [ProceduralRule] = []
     public internal(set) var scriptletRules: [ScriptletRule] = []
     /// Names from a hosts file or a list of names. Each is a block for Safari and a name for the DNS Shield.
     public internal(set) var hosts: [String] = []
