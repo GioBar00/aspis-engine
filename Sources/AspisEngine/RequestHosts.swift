@@ -73,7 +73,7 @@ struct RequestHosts: Equatable, Sendable {
 
     /// The labels every host that matches `filter` ends in: `example.com` for `^https:\/\/[a-z]+\.example\.com\/`.
     static func literalHostEnding(of filter: String) -> String? {
-        let plain = filter.replacingOccurrences(of: "\\/", with: "/")
+        let plain = filter.replacing("\\/", with: "/")
         guard let scheme = ["^https?://", "^https://", "^http://"].first(where: plain.hasPrefix) else { return nil }
         var host = ""
         var charClass: String?
@@ -107,7 +107,7 @@ struct RequestHosts: Equatable, Sendable {
         // A group could hold only part of the ending, or be left out.
         var labels: [Substring] = []
         for label in host.split(separator: ".", omittingEmptySubsequences: false).reversed() {
-            guard !label.isEmpty, label.utf8.allSatisfy({ ($0 >= 97 && $0 <= 122) || ($0 >= 48 && $0 <= 57) || $0 == 45 }) else { break }
+            guard !label.isEmpty, label.utf8.allSatisfy(\.isInNames) else { break }
             labels.insert(label, at: 0)
         }
         return labels.isEmpty ? nil : labels.joined(separator: ".")

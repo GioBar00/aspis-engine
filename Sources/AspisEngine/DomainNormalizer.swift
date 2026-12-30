@@ -106,21 +106,8 @@ public enum DomainNormalizer {
             value = String(value.dropLast())
         }
 
-        guard !value.isEmpty, value.count <= 253 else { return nil }
-        guard !value.hasPrefix("."), !value.hasSuffix("."), !value.containsText("..") else { return nil }
-
-        // Reject forbidden host characters upfront (ports, wildcards, paths, whitespace, regex)
-        for scalar in value.unicodeScalars {
-            let v = scalar.value
-            if v <= 0x20 || v == 0x7F { return nil }
-            switch scalar {
-            case ":", "*", "/", "?", "#", "@", "\\", "[", "]", "(", ")", "$", "^", "|", ",", ";", "=", "!", "~":
-                return nil
-            default:
-                break
-            }
-        }
-
+        // Most of what is no name has a character in it that no name can have. The rest is found below.
+        guard value.utf8.allSatisfy({ !$0.isASCII || $0.isInNames || $0.isLetter || $0 == .dot }) else { return nil }
         let rawLabels = value.split(separator: ".", omittingEmptySubsequences: false)
         guard rawLabels.count >= 2 else { return nil }
 
@@ -129,9 +116,9 @@ public enum DomainNormalizer {
             return allowIPv4 ? rawLabels.joined(separator: ".") : nil
         }
 
+        // A character no name can have is found here too, and so is a dot too many.
         var encodedLabels: [String] = []
         encodedLabels.reserveCapacity(rawLabels.count)
-
         for rawLabel in rawLabels {
             guard let label = encodedLabel(rawLabel) else { return nil }
             encodedLabels.append(label)
@@ -144,19 +131,19 @@ public enum DomainNormalizer {
     }
 
     /// One part of a name, in lowercase ASCII.
-    private static func encodedLabel(_ raw: Substring) -> String? {
+    static func encodedLabel(_ raw: Substring, allowsUnderscore: Bool = false) -> String? {
         guard !raw.isEmpty, raw.count <= 63 else { return nil }
         let lowered = raw.lowercased()
-        guard let label = lowered.utf8.allSatisfy({ $0 < 0x80 }) ? lowered : punycodeEncodeLabel(lowered),
+        guard let label = lowered.utf8.allSatisfy(\.isASCII) ? lowered : punycodeEncodeLabel(lowered),
               label.utf8.count <= 63, !label.hasPrefix("-"), !label.hasSuffix("-"),
-              label.utf8.allSatisfy({ ($0 >= 97 && $0 <= 122) || ($0 >= 48 && $0 <= 57) || $0 == 45 }) // a-z, 0-9, -
+              label.utf8.allSatisfy({ $0.isInNames || (allowsUnderscore && $0 == .underscore) })
         else { return nil }
         return label
     }
 
     /// No name ends in a number or in a single letter.
     private static func isEnding(_ label: String) -> Bool {
-        label.count >= 2 && !label.utf8.allSatisfy { $0 >= 48 && $0 <= 57 }
+        label.count >= 2 && !label.utf8.allSatisfy(\.isDigit)
     }
 
     /// What a rule may name as a place: a website, an address (`127.0.0.1`, `[::1]`), or the ending of many names (`pl`, `local`).
@@ -191,172 +178,77 @@ public enum DomainNormalizer {
     /// Returns `true` when `host` equals `scope` or is a subdomain of `scope` (e.g. `sub.example.com` matches `example.com`).
     public static func domain(_ host: String, matchesScope scope: String) -> Bool {
         host == scope
-            || (host.hasSuffix(scope) && host.utf8.dropLast(scope.utf8.count).last == UInt8(ascii: "."))
+            || (host.hasSuffix(scope) && host.utf8.dropLast(scope.utf8.count).last == .dot)
     }
 
-    // MARK: - RFC 3492 Punycode Encoder
+    // MARK: - Punycode (RFC 3492)
 
-    /// Encodes a single lowercased non-ASCII DNS label into an RFC 3492 ACE label (`xn--...`).
-    /// Returns `nil` if the label is empty, contains invalid control characters, or exceeds 63 ASCII bytes.
+    /// One part of a name in ASCII (`xn--…`), as the DNS and Safari want it. `nil` if it cannot be part of a name.
+    /// - Parameter label: In lowercase.
     public static func punycodeEncodeLabel(_ label: String) -> String? {
         // A no-break space is not ASCII either, but no part of a name.
         guard !label.isEmpty, !label.unicodeScalars.contains(where: \.properties.isWhitespace) else { return nil }
-        let scalars = label.unicodeScalars.map(\.value)
+        let characters = label.unicodeScalars.map { Int($0.value) }
+        let basic = characters.filter { $0 < 0x80 }.map { UInt8($0) }
+        guard basic.allSatisfy(\.isInNames) else { return nil }
+        guard basic.count < characters.count else { return label }
 
-        let base = 36
-        let tmin = 1
-        let tmax = 26
-        let skew = 38
-        let damp = 700
-        let initialBias = 72
-        let initialN = 0x80
+        var output = Array("xn--".utf8) + basic
+        if !basic.isEmpty { output.append(.hyphen) }
+        // Each character takes a place at least.
+        guard characters.count + 4 <= 63 else { return nil }
 
-        var output: [UInt8] = [120, 110, 45, 45] // "xn--"
-        var basicCount = 0
-
-        for scalar in scalars {
-            if scalar < 0x80 {
-                // Only valid LDH characters permitted in basic part of a DNS label
-                let b = UInt8(scalar)
-                let ok = (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 45
-                guard ok else { return nil }
-                output.append(b)
-                basicCount += 1
-            } else if scalar == 0x7F {
-                return nil
+        // The other characters follow from the lowest to the highest, each as the distance from the one before.
+        var current = 0x80
+        var distance = 0
+        var bias = 72
+        var written = basic.count
+        while let next = characters.lazy.filter({ $0 >= current }).min() {
+            distance += (next - current) * (written + 1)
+            current = next
+            for character in characters {
+                if character < current { distance += 1 }
+                guard character == current else { continue }
+                appendPunycode(distance, bias: bias, to: &output)
+                written += 1
+                bias = punycodeBias(after: distance, written: written, isFirst: written == basic.count + 1)
+                distance = 0
             }
+            distance += 1
+            current += 1
         }
-
-        // If all scalars were basic ASCII, return without `xn--`
-        if basicCount == scalars.count {
-            return label
-        }
-
-        if basicCount > 0 {
-            output.append(45) // '-'
-        }
-
-        var n = initialN
-        var delta = 0
-        var bias = initialBias
-        var h = basicCount
-
-        while h < scalars.count {
-            var m = Int.max
-            for scalar in scalars {
-                let s = Int(scalar)
-                if s >= n && s < m {
-                    m = s
-                }
-            }
-            guard m != Int.max else { return nil }
-
-            let (mul, mulOverflow) = (m - n).multipliedReportingOverflow(by: h + 1)
-            guard !mulOverflow else { return nil }
-            let (nextDelta, addOverflow) = delta.addingReportingOverflow(mul)
-            guard !addOverflow else { return nil }
-            delta = nextDelta
-            n = m
-
-            for scalar in scalars {
-                let c = Int(scalar)
-                if c < n {
-                    let (inc, overflow) = delta.addingReportingOverflow(1)
-                    guard !overflow else { return nil }
-                    delta = inc
-                } else if c == n {
-                    var q = delta
-                    var k = base
-                    while true {
-                        let t: Int
-                        if k <= bias {
-                            t = tmin
-                        } else if k >= bias + tmax {
-                            t = tmax
-                        } else {
-                            t = k - bias
-                        }
-                        if q < t { break }
-                        let digit = t + (q - t) % (base - t)
-                        guard let encoded = encodePunycodeDigit(digit) else { return nil }
-                        output.append(encoded)
-                        q = (q - t) / (base - t)
-                        k += base
-                    }
-                    guard let finalDigit = encodePunycodeDigit(q) else { return nil }
-                    output.append(finalDigit)
-
-                    bias = adaptPunycodeBias(
-                        delta: delta,
-                        numPoints: h + 1,
-                        firstTime: h == basicCount,
-                        base: base,
-                        tmin: tmin,
-                        tmax: tmax,
-                        skew: skew,
-                        damp: damp
-                    )
-                    delta = 0
-                    h += 1
-                }
-            }
-
-            let (d2, ov1) = delta.addingReportingOverflow(1)
-            let (n2, ov2) = n.addingReportingOverflow(1)
-            guard !ov1, !ov2 else { return nil }
-            delta = d2
-            n = n2
-
-            if output.count > 63 {
-                return nil
-            }
-        }
-
-        guard output.count <= 63 else { return nil }
-        return String(decoding: output, as: UTF8.self)
+        return output.count <= 63 ? String(decoding: output, as: UTF8.self) : nil
     }
 
-    private static func encodePunycodeDigit(_ digit: Int) -> UInt8? {
-        if digit >= 0 && digit <= 25 {
-            return UInt8(97 + digit) // 'a'...'z'
+    private static let punycodeDigits = Array("abcdefghijklmnopqrstuvwxyz0123456789".utf8)
+
+    private static func appendPunycode(_ number: Int, bias: Int, to output: inout [UInt8]) {
+        var rest = number
+        var position = 36
+        while true {
+            let threshold = min(max(position - bias, 1), 26)
+            guard rest >= threshold else { break }
+            output.append(punycodeDigits[threshold + (rest - threshold) % (36 - threshold)])
+            rest = (rest - threshold) / (36 - threshold)
+            position += 36
         }
-        if digit >= 26 && digit <= 35 {
-            return UInt8(48 + (digit - 26)) // '0'...'9'
-        }
-        return nil
+        output.append(punycodeDigits[rest])
     }
 
-    private static func adaptPunycodeBias(
-        delta: Int,
-        numPoints: Int,
-        firstTime: Bool,
-        base: Int,
-        tmin: Int,
-        tmax: Int,
-        skew: Int,
-        damp: Int
-    ) -> Int {
-        var d = firstTime ? (delta / damp) : (delta / 2)
-        d += d / numPoints
-        var k = 0
-        let threshold = ((base - tmin) * tmax) / 2
-        while d > threshold {
-            d /= (base - tmin)
-            k += base
+    private static func punycodeBias(after distance: Int, written: Int, isFirst: Bool) -> Int {
+        var rest = isFirst ? distance / 700 : distance / 2
+        rest += rest / written
+        var bias = 0
+        while rest > 35 * 26 / 2 {
+            rest /= 35
+            bias += 36
         }
-        return k + ((base - tmin + 1) * d) / (d + skew)
+        return bias + 36 * rest / (rest + 38)
     }
 
     private static func isIPv4Address(_ labels: [Substring]) -> Bool {
-        guard labels.count == 4 else { return false }
-        for label in labels {
-            guard !label.isEmpty, label.count <= 3,
-                  label.utf8.allSatisfy({ $0 >= 48 && $0 <= 57 }),
-                  let octet = Int(label), octet >= 0, octet <= 255
-            else {
-                return false
-            }
+        labels.count == 4 && labels.allSatisfy { label in
+            (1...3).contains(label.utf8.count) && label.utf8.allSatisfy(\.isDigit) && Int(label).map { $0 <= 255 } == true
         }
-        return true
     }
 }

@@ -175,115 +175,66 @@ public enum WebKitRegexTranslator {
         return .regexes(expressions)
     }
 
-    /// Parses and validates `[...]` character classes, lowering `\d`/`\w`/`\s` safely and rejecting
-    /// empty classes (`[]`, `[^]`), reversed ranges (`[z-a]`), and invalid shorthand ranges (`[a-\d]`).
-    static func parseAndValidateCharClass(
-        _ bytes: [UInt8],
-        startingAt start: Int
-    ) -> ([UInt8], Int)? {
-        guard start < bytes.count, bytes[start] == 91 else { return nil }
-        var out: [UInt8] = [91]
-        var i = start + 1
-        var itemCount = 0
+    /// What `\d`, `\w` and `\s` stand for between brackets. An address carries no other white space than a space.
+    private static let shorthands: [UInt8: String] = [UInt8(ascii: "d"): "0-9", UInt8(ascii: "w"): "a-zA-Z0-9_", UInt8(ascii: "s"): " "]
+    /// Characters that mean something after a `\` which Safari has no counterpart for.
+    private static let unsupportedEscapes = Set("DWSbBpPuxck0123456789nrtfv".utf8)
 
-        if i < bytes.count && bytes[i] == 94 { // '^'
-            out.append(94)
-            i += 1
+    /// Reads `[…]` and writes it as Safari knows it, with the place after it. `nil` for an empty one (`[]`, `[^]`), one without an end,
+    /// a range the wrong way round (`[z-a]`) or one with a shorthand (`[a-\d]`).
+    static func parseAndValidateCharClass(_ bytes: [UInt8], startingAt start: Int) -> ([UInt8], Int)? {
+        guard start < bytes.count, bytes[start] == .openBracket else { return nil }
+        var written: [UInt8] = [.openBracket]
+        var index = start + 1
+        if index < bytes.count, bytes[index] == .caret {
+            written.append(.caret)
+            index += 1
         }
+        let first = index
 
-        enum PreviousToken {
-            case none
-            case singleChar(UInt8)
-            case rangeOrShorthand
+        enum Previous {
+            case nothing, character(UInt8), rangeOrShorthand
         }
+        var previous = Previous.nothing
 
-        var prev: PreviousToken = .none
+        while index < bytes.count {
+            if bytes[index] == .closeBracket { return index > first ? (written + [.closeBracket], index + 1) : nil }
 
-        while i < bytes.count {
-            let b = bytes[i]
-            if b == 93 { // ']'
-                guard itemCount > 0 else { return nil } // rejects `[]` and `[^]`
-                out.append(93)
-                return (out, i + 1)
-            }
-
-            // Check for range `-` between two atoms (literal `-` if first item or right before `]`)
-            if b == 45, case .singleChar(let lowByte) = prev, i + 1 < bytes.count, bytes[i + 1] != 93 {
-                // Parse right endpoint of range
-                let rightIdx = i + 1
-                let highByte: UInt8
-                let rightBytes: [UInt8]
-                let nextAfterRight: Int
-
-                if bytes[rightIdx] == 92 { // '\'
-                    guard rightIdx + 1 < bytes.count else { return nil }
-                    let esc = bytes[rightIdx + 1]
-                    // Shorthand classes (`\d`, `\w`, `\s`) cannot end a range.
-                    switch esc {
-                    case 100, 119, 115, 68, 87, 83, 98, 66, 112, 80, 117, 120, 99, 107,
-                         48, 49, 50, 51, 52, 53, 54, 55, 56, 57,
-                         110, 114, 116, 102, 118:
-                        return nil
-                    default:
-                        highByte = esc
-                        rightBytes = [92, esc]
-                        nextAfterRight = rightIdx + 2
-                    }
-                } else {
-                    highByte = bytes[rightIdx]
-                    rightBytes = [highByte]
-                    nextAfterRight = rightIdx + 1
+            // A `-` stands for itself at the beginning and at the end.
+            var rangeStart: UInt8?
+            if bytes[index] == .hyphen, index + 1 < bytes.count, bytes[index + 1] != .closeBracket {
+                switch previous {
+                case .nothing: break
+                case .rangeOrShorthand: return nil
+                case .character(let character):
+                    rangeStart = character
+                    written.append(.hyphen)
+                    index += 1
                 }
-
-                // Reject reversed ranges like `[z-a]` or `[9-0]`
-                guard lowByte <= highByte else { return nil }
-
-                out.append(45) // '-'
-                out.append(contentsOf: rightBytes)
-                prev = .rangeOrShorthand
-                i = nextAfterRight
-                continue
             }
 
-            if b == 92 { // '\'
-                guard i + 1 < bytes.count else { return nil }
-                let esc = bytes[i + 1]
-                switch esc {
-                case 100: // \d
-                    out.append(contentsOf: "0-9".utf8)
-                    prev = .rangeOrShorthand
-                case 119: // \w
-                    out.append(contentsOf: "a-zA-Z0-9_".utf8)
-                    prev = .rangeOrShorthand
-                case 115: // \s -> space only (printable ASCII)
-                    out.append(32)
-                    prev = .rangeOrShorthand
-                case 68, 87, 83, 98, 66, 112, 80, 117, 120, 99, 107,
-                     48, 49, 50, 51, 52, 53, 54, 55, 56, 57,
-                     110, 114, 116, 102, 118:
-                    return nil
-                default:
-                    out.append(92)
-                    out.append(esc)
-                    prev = .singleChar(esc)
+            if bytes[index] == .backslash {
+                index += 1
+                guard index < bytes.count, !unsupportedEscapes.contains(bytes[index]) else { return nil }
+                if let shorthand = shorthands[bytes[index]] {
+                    guard rangeStart == nil else { return nil }
+                    written.append(contentsOf: shorthand.utf8)
+                    previous = .rangeOrShorthand
+                    index += 1
+                    continue
                 }
-                itemCount += 1
-                i += 2
-                continue
+                written.append(.backslash)
             }
-
-            // Reject invalid chained range like `[a-z-0]` where `-` follows a range/shorthand
-            if b == 45, case .rangeOrShorthand = prev, i + 1 < bytes.count, bytes[i + 1] != 93 {
-                return nil
+            let character = bytes[index]
+            written.append(character)
+            index += 1
+            if let rangeStart {
+                guard rangeStart <= character else { return nil }
+                previous = .rangeOrShorthand
+            } else {
+                previous = .character(character)
             }
-
-            out.append(b)
-            prev = .singleChar(b)
-            itemCount += 1
-            i += 1
         }
-
-        // Unclosed `[`
         return nil
     }
 

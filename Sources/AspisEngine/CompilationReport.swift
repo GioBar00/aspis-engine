@@ -3,7 +3,7 @@
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 
 public import AspisRuleSlots
-import Foundation
+public import Foundation
 
 public struct CompiledSlotPayload: Sendable, Equatable {
     public let slot: ContentBlockerSlot

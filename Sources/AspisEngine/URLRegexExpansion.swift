@@ -68,8 +68,8 @@ struct URLRegexExpansion {
         guard depth < 12 else { return nil }
         var alternatives: [[Node]] = []
         var sequence: [Node] = []
-        while index < bytes.count, bytes[index] != UInt8(ascii: ")") {
-            if bytes[index] == UInt8(ascii: "|") {
+        while index < bytes.count, bytes[index] != .closeParenthesis {
+            if bytes[index] == .bar {
                 alternatives.append(sequence)
                 sequence = []
                 index += 1
@@ -88,7 +88,7 @@ struct URLRegexExpansion {
         case .start, .end, .wordEdge: return nil
         default: break
         }
-        if index < bytes.count, bytes[index] == UInt8(ascii: "?") { index += 1 } // lazy
+        if index < bytes.count, bytes[index] == .questionMark { index += 1 } // lazy
         return isAtQuantifier ? nil : .repeated(atom, min: min, max: max)
     }
 
@@ -99,12 +99,12 @@ struct URLRegexExpansion {
     private mutating func parseQuantifier() -> (min: Int, max: Int?)? {
         guard index < bytes.count else { return nil }
         switch bytes[index] {
-        case UInt8(ascii: "*"): index += 1; return (0, nil)
-        case UInt8(ascii: "+"): index += 1; return (1, nil)
-        case UInt8(ascii: "?"): index += 1; return (0, 1)
-        case UInt8(ascii: "{"):
-            guard let close = bytes[index...].firstIndex(of: UInt8(ascii: "}")) else { return nil }
-            let parts = bytes[(index + 1)..<close].split(separator: UInt8(ascii: ","), omittingEmptySubsequences: false)
+        case .star: index += 1; return (0, nil)
+        case .plus: index += 1; return (1, nil)
+        case .questionMark: index += 1; return (0, 1)
+        case .openBrace:
+            guard let close = bytes[index...].firstIndex(of: .closeBrace) else { return nil }
+            let parts = bytes[(index + 1)..<close].split(separator: .comma, omittingEmptySubsequences: false)
                 .map { String(decoding: $0, as: UTF8.self) }
             guard (1...2).contains(parts.count), let min = Int(parts[0]), min >= 0 else { return nil }
             var max: Int? = min
@@ -120,23 +120,23 @@ struct URLRegexExpansion {
     private mutating func parseAtom(depth: Int) -> Node? {
         let byte = bytes[index]
         switch byte {
-        case UInt8(ascii: "^"): index += 1; return .start
-        case UInt8(ascii: "$"): index += 1; return .end
-        case UInt8(ascii: "["):
+        case .caret: index += 1; return .start
+        case .dollar: index += 1; return .end
+        case .openBracket:
             guard let (text, next) = WebKitRegexTranslator.parseAndValidateCharClass(bytes, startingAt: index) else { return nil }
             index = next
             return .character(String(decoding: text, as: UTF8.self), isWord: Self.holdsOnlyWordCharacters(text))
-        case UInt8(ascii: "("):
+        case .openParenthesis:
             index += 1
-            if index < bytes.count, bytes[index] == UInt8(ascii: "?") {
+            if index < bytes.count, bytes[index] == .questionMark {
                 // Only `(?:`; lookarounds and named groups have no counterpart.
-                guard index + 1 < bytes.count, bytes[index + 1] == UInt8(ascii: ":") else { return nil }
+                guard index + 1 < bytes.count, bytes[index + 1] == .colon else { return nil }
                 index += 2
             }
             guard let alternatives = parseAlternatives(depth: depth + 1), index < bytes.count else { return nil }
             index += 1 // the closing parenthesis
             return alternatives.allSatisfy(\.isEmpty) ? nil : .group(alternatives)
-        case UInt8(ascii: "\\"):
+        case .backslash:
             guard index + 1 < bytes.count else { return nil }
             let next = bytes[index + 1]
             index += 2
@@ -148,12 +148,10 @@ struct URLRegexExpansion {
             case UInt8(ascii: "W"): return .character("[^a-zA-Z0-9_]", isWord: false)
             case UInt8(ascii: "S"): return .character("[^ ]", isWord: false)
             case UInt8(ascii: "b"): return .wordEdge
-            case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"),
-                 UInt8(ascii: "0")...UInt8(ascii: "9"):
-                return nil // back-references and escapes WebKit does not know
-            default: return .character("\\" + String(UnicodeScalar(next)), isWord: next == UInt8(ascii: "_"))
+            case _ where next.isLetter || next.isDigit: return nil // back-references and escapes WebKit does not know
+            default: return .character("\\" + String(UnicodeScalar(next)), isWord: next == .underscore)
             }
-        case UInt8(ascii: "*"), UInt8(ascii: "+"), UInt8(ascii: "?"), UInt8(ascii: "{"), UInt8(ascii: "}"):
+        case .star, .plus, .questionMark, .openBrace, .closeBrace:
             return nil
         default:
             index += 1
@@ -161,20 +159,14 @@ struct URLRegexExpansion {
         }
     }
 
-    private static func isWordCharacter(_ byte: UInt8) -> Bool {
-        switch byte {
-        case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"),
-             UInt8(ascii: "0")...UInt8(ascii: "9"), UInt8(ascii: "_"): true
-        default: false
-        }
-    }
+    private static func isWordCharacter(_ byte: UInt8) -> Bool { byte.isLetter || byte.isDigit || byte == .underscore }
 
     /// `[a-z0-9]`, but not `[-a-z]`, `[a-z%]` or `[^/]`.
     private static func holdsOnlyWordCharacters(_ charClass: [UInt8]) -> Bool {
         let inner = Array(charClass.dropFirst().dropLast())
         return inner.indices.allSatisfy { i in
             isWordCharacter(inner[i])
-                || (inner[i] == UInt8(ascii: "-") && i > 0 && i < inner.count - 1
+                || (inner[i] == .hyphen && i > 0 && i < inner.count - 1
                     && isWordCharacter(inner[i - 1]) && isWordCharacter(inner[i + 1]))
         }
     }

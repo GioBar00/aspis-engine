@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 
-import Foundation
+public import Foundation
 
 /// Takes tracking codes out of a link before someone passes it on, with the rules that Safari uses for the pages it opens, and
 /// the codes in `shareCodes`.

@@ -39,6 +39,6 @@ struct SiteIndex: Sendable {
 
     /// `a.b.example` gives itself, `b.example` and `example`.
     private static func endings(of host: Substring) -> some Sequence<Substring> {
-        sequence(first: host) { name in name.utf8.firstIndex(of: UInt8(ascii: ".")).map { name[name.utf8.index(after: $0)...] } }
+        sequence(first: host) { name in name.utf8.firstIndex(of: .dot).map { name[name.utf8.index(after: $0)...] } }
     }
 }
