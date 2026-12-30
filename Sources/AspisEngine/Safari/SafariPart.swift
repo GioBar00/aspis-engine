@@ -22,12 +22,15 @@ struct SafariPart: Sendable {
 
     let slot: ContentBlockerSlot
     let exceptions: Exceptions
+    /// Whether Safari can tell pages and frames apart by the kind of file (`child-document`).
+    let knowsFrames: Bool
     /// Those of its blocker, while the part is made. They take too much memory to keep.
     private(set) var blockedHosts: BlockedHosts?
 
     var blocks: [WrittenRule] = []
     var importantBlocks: [WrittenRule] = []
-    var exceptedBlocks: [ExceptedBlock] = []
+    /// Each is a block that leaves out some hosts or websites, followed by the `ignore-previous-rules` rules for them.
+    var exceptedBlocks: [[WrittenRule]] = []
     /// `@@` rules, for loads and for whole pages.
     var networkExceptions: [WrittenRule] = []
     var pageExceptions: [WrittenRule] = []
@@ -36,10 +39,11 @@ struct SafariPart: Sendable {
     private(set) var skipped: [SkipReason: Int] = [:]
     var writer = JSONWriter()
 
-    init(_ source: Source, slot: ContentBlockerSlot, exceptions: Exceptions, blockedHosts: BlockedHosts?) {
+    init(_ source: Source, slot: ContentBlockerSlot, exceptions: Exceptions, blockedHosts: BlockedHosts?, knowsFrames: Bool) {
         self.slot = slot
         self.blockedHosts = blockedHosts
         self.exceptions = exceptions
+        self.knowsFrames = knowsFrames
         switch source {
         case .hosts(let hosts): for host in hosts { add(host) }
         case .network(let rules): for rule in rules where !rule.isBadFilter { add(rule) }
@@ -63,7 +67,11 @@ struct SafariPart: Sendable {
     private mutating func add(_ host: String) {
         guard !exceptions.badFilters.domains.contains(host) else { return skip(.cancelledByBadFilter) }
         names.append(.block(host, isDeliberate: true, isImportant: false))
-        if blockedHosts?.coverParent(of: host) == true { return }
+        block(blockedHosts?.parent(of: host) ?? host)
+    }
+
+    /// Blocks a host whole. A block that covers others takes the place of the first of them, so that a full blocker does not lose both.
+    mutating func block(_ host: String) {
         blocks.append(written(.init(trigger: .init(urlFilter: WebKitRegexTranslator.regexForDomain(host)), action: .init(type: .block))))
     }
 }

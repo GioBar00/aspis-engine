@@ -3,12 +3,6 @@
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 import AspisRuleSlots
 
-/// A block that leaves out some hosts or websites, followed by the `ignore-previous-rules` rules for them.
-struct ExceptedBlock: Hashable, Sendable {
-    var forPages: [WrittenRule] = []
-    var forOthers: [WrittenRule] = []
-}
-
 extension SafariPart {
     /// The pages a rule is about. WebKit takes only one of these conditions in each trigger.
     private struct PageCondition {
@@ -20,16 +14,12 @@ extension SafariPart {
         var isEmpty: Bool { ifDomain.isEmpty && unlessDomain.isEmpty && ifTopURL.isEmpty && unlessTopURL.isEmpty }
     }
 
-    /// The loads one native rule is about. Top pages and frames are one resource type in WebKit, told apart by the context.
+    /// The loads one native rule is about.
     private struct Loads {
         /// Nil for all of them.
         var types: ResourceTypes?
-        var context: LoadContext?
         /// Whether the rule turns blocking off on whole pages.
         var isPageException = false
-
-        /// Whether the rule can also be about a page or a frame.
-        var includeDocuments: Bool { types.map { !$0.isDisjoint(with: .documents) } ?? true }
     }
 
     mutating func add(_ rule: NetworkRule) {
@@ -50,8 +40,7 @@ extension SafariPart {
 
         let name = rule.unconditionalDomain
         if let name { addName(name, of: rule) }
-        if blockedHosts?.cover(rule, for: name) == true { return }
-        compile(rule)
+        if let host = blockedHosts?.host(covering: rule, for: name) { block(host) } else { compile(rule) }
     }
 
     private mutating func addName(_ name: String, of rule: NetworkRule) {
@@ -82,11 +71,11 @@ extension SafariPart {
 
         switch WebKitRegexTranslator.translate(pattern: rule.pattern, isRegex: rule.isRegex) {
         case .regexes(let urlFilters):
-            let allLoads = Self.loads(of: rule, isForPagesOfHost: pageHost != nil)
+            let allLoads = loads(of: rule, isForPagesOfHost: pageHost != nil)
             for condition in conditions {
                 for urlFilter in urlFilters {
                     for loads in allLoads {
-                        let native = written(Self.native(rule, urlFilter: urlFilter, on: condition, for: loads))
+                        let native = written(native(rule, urlFilter: urlFilter, on: condition, for: loads))
                         if loads.isPageException {
                             pageExceptions.append(native)
                         } else if rule.isException {
@@ -106,7 +95,7 @@ extension SafariPart {
 
     /// A block and the rules for what it leaves out: the hosts of `$denyallow=` and `$to=~host`, or the subdomains in
     /// `$domain=a.com|~b.a.com`. `nil` for a rule without any of these, or one that WebKit cannot express.
-    private mutating func exceptedBlock(for rule: NetworkRule) -> ExceptedBlock? {
+    private mutating func exceptedBlock(for rule: NetworkRule) -> [WrittenRule]? {
         // An exception cannot have exceptions: a rule behind it could not bring back only what it lifted.
         guard !rule.isException, !rule.modifiers.isEmpty || !rule.sites.excluded.isEmpty,
               !rule.hasConflictingLoadType, !rule.sites.widensInSafari, rule.sites.excludedEntities.isEmpty, rule.sites.patterns.isEmpty
@@ -124,17 +113,16 @@ extension SafariPart {
             guard case .regexes(let filters) = WebKitRegexTranslator.translate(pattern: rule.pattern, isRegex: rule.isRegex) else { return nil }
             urlFilters = filters
         }
-        let allLoads = Self.loads(of: rule)
+        let allLoads = loads(of: rule)
         guard !urlFilters.isEmpty, !allLoads.isEmpty else { return nil }
 
-        var block = ExceptedBlock()
+        var block: [WrittenRule] = []
         let unlessSites = sites.isEmpty ? otherSites : []
         func add(_ urlFilters: [String], on sites: [String], lifts: Bool, to part: inout Self) {
             for urlFilter in urlFilters {
                 for loads in allLoads {
                     let condition = PageCondition(ifDomain: sites, unlessDomain: unlessSites)
-                    let native = part.written(Self.native(rule, urlFilter: urlFilter, on: condition, for: loads, lifts: lifts))
-                    if loads.includeDocuments { block.forPages.append(native) } else { block.forOthers.append(native) }
+                    block.append(part.written(part.native(rule, urlFilter: urlFilter, on: condition, for: loads, lifts: lifts)))
                 }
             }
         }
@@ -167,48 +155,40 @@ extension SafariPart {
         return .success([PageCondition(unlessTopURL: (otherEntities.map(\.urlFilter) + names).sorted())])
     }
 
-    /// The native rules it takes for the loads a rule is about.
+    /// The loads a rule is about, each for a native rule of its own.
     /// - Parameter isForPagesOfHost: Whether another rule already turns off everything on the pages it is about.
-    private static func loads(of rule: NetworkRule, isForPagesOfHost: Bool = false) -> [Loads] {
-        func pages(top: Bool, frames: Bool) -> [Loads] {
-            (frames ? [Loads(types: .frame, context: .childFrame)] : []) + (top ? [Loads(types: .page, context: .topFrame)] : [])
+    private func loads(of rule: NetworkRule, isForPagesOfHost: Bool = false) -> [Loads] {
+        func only(_ types: ResourceTypes) -> [Loads] {
+            if types.isEmpty { return [] }
+            if knowsFrames || types.isSuperset(of: .documents) { return [Loads(types: types)] }
+            return [types.subtracting(.documents), types.intersection(.documents)].filter { !$0.isEmpty }.map { Loads(types: $0) }
         }
-        func others(_ types: ResourceTypes) -> [Loads] { types.isEmpty ? [] : [Loads(types: types)] }
-
         let named = rule.types.subtracting(rule.excludedTypes)
+        if rule.isPageException {
+            if isForPagesOfHost { return only(named.subtracting(.page)) }
+            return [Loads(types: rule.types.intersection(.documents), isPageException: true)] + only(named.subtracting(.documents))
+        }
+        if !rule.types.isEmpty { return only(named) }
+
         var allowed = ResourceTypes.all.subtracting(rule.excludedTypes)
         // WebKit's `raw` takes in these four, so it would bring back the one the rule excludes.
         if !rule.excludedTypes.isDisjoint(with: [.fetch, .websocket, .ping, .other]) { allowed.remove(.raw) }
-        let files = named.subtracting(.documents)
-        let otherFiles = allowed.subtracting(.documents)
-
-        if rule.isPageException {
-            let onPages = isForPagesOfHost
-                ? pages(top: false, frames: named.contains(.frame))
-                : [Loads(types: .page, context: rule.types.contains(.frame) ? nil : .topFrame, isPageException: true)]
-            return onPages + others(files)
-        }
-        if !rule.types.isEmpty {
-            return named.isSuperset(of: .documents)
-                ? [Loads(types: named)] : pages(top: named.contains(.page), frames: named.contains(.frame)) + others(files)
-        }
-        if !rule.excludedTypes.isDisjoint(with: .documents) {
-            return others(otherFiles) + pages(top: allowed.contains(.page), frames: allowed.contains(.frame))
-        }
-        if rule.isException || rule.matchesAllTypes || isWholeHostPattern(rule.pattern) {
-            return rule.excludedTypes.isEmpty ? [Loads()] : others(allowed)
+        if !rule.excludedTypes.isDisjoint(with: .documents) { return only(allowed) }
+        if rule.isException || rule.matchesAllTypes || Self.isWholeHostPattern(rule.pattern) {
+            return rule.excludedTypes.isEmpty ? [Loads()] : only(allowed)
         }
         // uBlock Origin blocks a whole page or popup only with a rule for its host (`||ads.example^`, `||1.2.3.4^`, `||name.*^`) or an
         // explicit `$document` / `$popup` / `$all`. In WebKit any other block (`/ad-manager/*`, `$~image`) would also stop a page whose own
         // address contains the pattern.
-        return others(otherFiles.subtracting(.popup)) + pages(top: false, frames: true)
+        return only(allowed.subtracting([.page, .popup]))
     }
 
     /// - Parameter lifts: Whether it is an exception that belongs to a block.
-    private static func native(
+    private func native(
         _ rule: NetworkRule, urlFilter: String, on condition: PageCondition, for loads: Loads, lifts: Bool = false
     ) -> SafariContentBlockerRule {
         func orNil(_ list: [String]) -> [String]? { list.isEmpty ? nil : list }
+        let loadContext = knowsFrames ? nil : loads.types?.loadContext
         return SafariContentBlockerRule(
             trigger: .init(
                 urlFilter: urlFilter,
@@ -217,9 +197,9 @@ extension SafariPart {
                 unlessDomain: orNil(condition.unlessDomain),
                 ifTopURL: orNil(condition.ifTopURL),
                 unlessTopURL: orNil(condition.unlessTopURL),
-                resourceType: loads.types?.webKitNames,
+                resourceType: loadContext == nil ? loads.types?.webKitNames : ["document"],
                 loadType: rule.loadType.map { [$0.rawValue] },
-                loadContext: loads.context.map { [$0.rawValue] }
+                loadContext: loadContext.map { [$0] }
             ),
             action: .init(type: rule.isException || lifts ? .ignorePreviousRules : .block)
         )

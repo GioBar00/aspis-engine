@@ -22,26 +22,27 @@ struct BlockedHosts: Sendable {
         }))
     }
 
-    /// Whether everything that this rule blocks is blocked anyway. Exceptions lift `$important` blocks less often, so those stay.
+    /// The host whose block does everything that this rule does. Exceptions lift `$important` blocks less often, so those stay.
     /// - Parameter name: The host of a rule without conditions, which need not be read again.
-    func cover(_ rule: NetworkRule, for name: String?) -> Bool {
-        guard !hosts.isEmpty, !rule.isException, !rule.isImportant else { return false }
+    func host(covering rule: NetworkRule, for name: String?) -> String? {
+        guard !hosts.isEmpty, !rule.isException, !rule.isImportant else { return nil }
         // `||ads.example` is also about `ads.example.com`.
         let known = rule.pattern.utf8.last == .caret ? name : nil
-        guard let host = known ?? WebKitRegexTranslator.anchoredHost(of: rule.pattern, hasEnd: true) else { return false }
-        return coverParent(of: host) || (hosts.contains(host[...]) && rule.blockedHost == nil)
+        guard let host = known ?? WebKitRegexTranslator.anchoredHost(of: rule.pattern, hasEnd: true) else { return nil }
+        return parent(of: host) ?? (hosts.contains(host[...]) && rule.blockedHost == nil ? host : nil)
     }
 
-    /// Whether a host above this one is blocked.
-    func coverParent(of host: String) -> Bool {
+    /// The highest blocked host above this one. Those in between have no block of their own.
+    func parent(of host: String) -> String? {
         let bytes = host.utf8
         // The last part of a name alone is no host.
-        guard var dot = bytes.firstIndex(of: .dot), let last = bytes.lastIndex(of: .dot) else { return false }
+        guard var dot = bytes.firstIndex(of: .dot), let last = bytes.lastIndex(of: .dot) else { return nil }
+        var highest: Substring?
         while dot < last {
             let parent = host[bytes.index(after: dot)...]
-            if hosts.contains(parent) { return true }
+            if hosts.contains(parent) { highest = parent }
             dot = parent.utf8.firstIndex(of: .dot) ?? last
         }
-        return false
+        return highest.map(String.init)
     }
 }

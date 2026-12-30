@@ -35,6 +35,15 @@ struct LimitTests {
         #expect(try JSONDecoder().decode([SafariContentBlockerRule].self, from: CompiledSlotPayload(slot: .custom, rules: [odd, .inertSentinel]).jsonData) == [odd, .inertSentinel])
     }
 
+    @Test("A Safari before version 26 gets no kind of file that it does not know: it would refuse all rules of the blocker")
+    func olderSafari() throws {
+        for example in try CompiledExample.all() {
+            for payload in SafariRuleCompiler(knowsFrames: false).compile(parsedLists: example.lists).payloads.values {
+                #expect(!String(decoding: payload.jsonData, as: UTF8.self).contains(/"(top|child)-document"/))
+            }
+        }
+    }
+
     @Test("What does not fit goes to the other blockers, and what fits nowhere is counted, but is never an exception or a pause", arguments: [
         (rules: 100, bytes: 1_000_000), (rules: 150_000, bytes: 20_000)
     ])

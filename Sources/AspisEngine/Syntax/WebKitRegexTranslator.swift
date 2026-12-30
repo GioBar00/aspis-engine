@@ -21,9 +21,12 @@ public enum WebKitRegexTranslator {
         static func regex(_ expression: String) -> TranslationResult { .regexes([expression]) }
     }
 
-    /// Standard WebKit domain anchor prefix matching `http://`, `https://`, `ws://`, `wss://`
-    /// plus optional subdomains, disallowing `?` and `#` before the host boundary.
-    private static let domainAnchorPrefix = "^[^:]+://+([^:/?#]+\\.)?"
+    /// What comes before the name of a website, and the names below it. An address always has a `/` behind the name (URL Standard), so a `?`
+    /// or `#` cannot come earlier. To name them, too, would make what WebKit compiles a fifth larger.
+    static let startOfHost = "^[^:]+://+([^/]+\\.)?"
+
+    /// What follows the name: the port or the path.
+    static let endOfHost = "[:/]"
 
     /// Separator class replacing ABP/uBO `^` (matches `:`, `/`, `?`, `#`, `&`, `=`, etc.).
     private static let separatorClass = "[^a-zA-Z0-9_.%-]"
@@ -47,12 +50,11 @@ public enum WebKitRegexTranslator {
         return translateFilterPattern(pattern)
     }
 
-    /// Matches every address on a website, or on all with this ending. The name comes from `DomainNormalizer`. WebKit gives each address at
-    /// least a `/` after the name, so no rule for the end of the address is needed.
-    static func regexForDomain(_ domain: String) -> String { startOfAddress(on: domain) + "[:/?#]" }
+    /// Matches every address on a website, or on all with this ending. The name comes from `DomainNormalizer`.
+    static func regexForDomain(_ domain: String) -> String { startOfAddress(on: domain) + endOfHost }
 
     /// Matches an address on `host` or below it, up to the end of the host's name.
-    static func startOfAddress(on host: String) -> String { domainAnchorPrefix + escapeRegexLiterals(host) }
+    static func startOfAddress(on host: String) -> String { startOfHost + escapeRegexLiterals(host) }
 
     /// The name in `||example.com^` or `||example.com`, or nil if the pattern says more. Only such a rule can also be one for DNS.
     public static func extractPureDomain(from pattern: String) -> String? {
@@ -124,11 +126,11 @@ public enum WebKitRegexTranslator {
     /// - Parameter body: The pattern without its anchors, in printable ASCII.
     private static func expression(for body: Bytes, anchor: Anchor, hasEndAnchor: Bool) -> TranslationResult {
         var result: [UInt8] = []
-        result.reserveCapacity(body.count + domainAnchorPrefix.utf8.count + separatorClass.utf8.count + 8)
+        result.reserveCapacity(body.count + startOfHost.utf8.count + separatorClass.utf8.count + 8)
         switch anchor {
         case .none: break
         case .start: result.append(.caret)
-        case .domain: result.append(contentsOf: domainAnchorPrefix.utf8)
+        case .domain: result.append(contentsOf: startOfHost.utf8)
         }
         // The last `^` also stands for the end of the address, so `||example.com/ads.js^` is `https://example.com/ads.js` and
         // `https://example.com/ads.js?v=1`. After a host there is always more.
@@ -143,7 +145,7 @@ public enum WebKitRegexTranslator {
             case .caret where hasEndAnchor:
                 result.append(contentsOf: (separatorClass + "?").utf8)
             case .caret:
-                result.append(contentsOf: (isHost ? "[:/?#]" : "(" + separatorClass + ".*)?$").utf8)
+                result.append(contentsOf: (isHost ? endOfHost : "(" + separatorClass + ".*)?$").utf8)
             default:
                 appendLiteral(byte, to: &result)
             }

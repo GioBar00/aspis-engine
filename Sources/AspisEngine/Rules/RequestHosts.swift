@@ -52,7 +52,7 @@ struct RequestHosts: Equatable, Sendable {
         guard !pattern.hasPrefix("|"), !filters.contains(where: { $0.hasPrefix("^") }) else { return nil }
         let starts = include.map(WebKitRegexTranslator.startOfAddress) + includeEntities.map(\.startOfAddress)
         return starts.flatMap { start in
-            filters.flatMap { (pattern.hasPrefix("/") ? [start + $0] : []) + [start + "[:/].*" + $0] }
+            filters.flatMap { (pattern.hasPrefix("/") ? [start + $0] : []) + [start + WebKitRegexTranslator.endOfHost + ".*" + $0] }
         }
     }
 

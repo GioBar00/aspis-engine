@@ -11,17 +11,26 @@ public struct SafariRuleCompiler: Sendable {
     public let maxBytesPerSlot: Int
     public let maxCosmeticSelectorsPerChunk: Int
     public let maxCosmeticChunkBytes: Int
+    /// Whether Safari knows `child-document`. Then a block for files and frames is one rule, not two.
+    public let knowsFrames: Bool
 
     public init(
         maxRulesPerSlot: Int = ContentBlockerSlot.maxRulesPerSlot,
         maxBytesPerSlot: Int = ContentBlockerSlot.maxBytesPerSlot,
         maxCosmeticSelectorsPerChunk: Int = 250,
-        maxCosmeticChunkBytes: Int = 16_384
+        maxCosmeticChunkBytes: Int = 16_384,
+        knowsFrames: Bool = Self.currentSafariKnowsFrames
     ) {
         self.maxRulesPerSlot = maxRulesPerSlot
         self.maxBytesPerSlot = maxBytesPerSlot
         self.maxCosmeticSelectorsPerChunk = max(1, maxCosmeticSelectorsPerChunk)
         self.maxCosmeticChunkBytes = max(256, maxCosmeticChunkBytes)
+        self.knowsFrames = knowsFrames
+    }
+
+    /// An older Safari would refuse every rule of a blocker with a word that it does not know.
+    public static var currentSafariKnowsFrames: Bool {
+        if #available(iOS 26, macOS 26, visionOS 26, *) { true } else { false }
     }
 
     /// - Parameter paused: The websites each blocker does nothing on.
@@ -43,7 +52,7 @@ public struct SafariRuleCompiler: Sendable {
         // 2. Each rule by itself, on all cores
         let blockedHosts = BlockedHosts.bySlot(parsedLists, badFilters: badFilters)
         let parts = parsedLists.flatMap { list in SafariPart.sources(of: list).map { (list.slot, $0) } }
-            .concurrentMap { slot, source in SafariPart(source, slot: slot, exceptions: exceptions, blockedHosts: blockedHosts[slot]) }
+            .concurrentMap { slot, source in SafariPart(source, slot: slot, exceptions: exceptions, blockedHosts: blockedHosts[slot], knowsFrames: knowsFrames) }
 
         // 3. The parts put together, without repeats. The blockers do not depend on each other here.
         let genericHosts = hideExceptions.genericHosts

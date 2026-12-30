@@ -1,4 +1,4 @@
-revision 16
+revision 17
 
 # Which addresses a block is about
 > ||host.example^
@@ -11,17 +11,16 @@ revision 16
 > ||1.2.3.4^
 > ||name.*^
 > ||example.example/$cart/ad.js$script
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?host\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?third\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"load-type":["third-party"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?site\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?address\\.example/ads\\.js([^a-zA-Z0-9_.%-].*)?$"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?address\\.example/ads\\.js([^a-zA-Z0-9_.%-].*)?$"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?host\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?third\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"load-type":["third-party"],"url-filter":"^[^:]+://+([^/]+\\.)?site\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document","fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^/]+\\.)?address\\.example/ads\\.js([^a-zA-Z0-9_.%-].*)?$"}}
 ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"^https://start\\.example/pixel\\.gif$","url-filter-is-case-sensitive":true}}
 ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"/ad-banner/"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?xn--mnchen-3ya\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?1\\.2\\.3\\.4[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?name\\..*([^a-zA-Z0-9_.%-].*)?$"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?example\\.example/\\$cart/ad\\.js"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?xn--mnchen-3ya\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?1\\.2\\.3\\.4[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?name\\..*([^a-zA-Z0-9_.%-].*)?$"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?example\\.example/\\$cart/ad\\.js"}}
 dns blocks host.example
 dns blocks xn--mnchen-3ya.example
 
@@ -36,12 +35,12 @@ dns blocks xn--mnchen-3ya.example
 > ||ads.host.example^$important
 > ||partly.example^$script
 > ||ads.partly.example^
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?host\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?ads\\.host\\.example"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?otherhost\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?partly\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?ads\\.partly\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?ads\\.host\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?host\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?ads\\.host\\.example"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?otherhost\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?partly\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?ads\\.partly\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?ads\\.host\\.example[:/]"}}
 dns blocks ads.host.example
 dns blocks ads.partly.example
 dns blocks ads2.host.example
@@ -55,13 +54,11 @@ dns blocks otherhost.example
 > bare.example
 > 1.2.3.4
 > script.js
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?one\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?two\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?bare\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"1\\.2\\.3\\.4"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"1\\.2\\.3\\.4"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"script\\.js"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"script\\.js"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?one\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?two\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?bare\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document","fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"1\\.2\\.3\\.4"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document","fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"script\\.js"}}
 dns blocks bare.example
 dns blocks one.example
 dns blocks two.example
@@ -70,10 +67,8 @@ dns blocks two.example
 > [Adblock Plus 2.0]
 > ad.js
 > 1.2.3.4
-ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"ad\\.js"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"ad\\.js"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"1\\.2\\.3\\.4"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"1\\.2\\.3\\.4"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document","fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"ad\\.js"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document","fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"1\\.2\\.3\\.4"}}
 
 # Regular expressions
 > /^https?:\/\/ads\d+\.example\.com\/banner$/$image,3p
@@ -101,16 +96,13 @@ ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter
 > ||cdn.example/adlib/$~image
 > ||important.example/x/$important
 > /popup-ad/$popup
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?strict\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"unless-domain":["*badware.site"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?badware\\..*([^a-zA-Z0-9_.%-].*)?$"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?strict\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"unless-domain":["*badware.site"],"url-filter":"^[^:]+://+([^/]+\\.)?badware\\..*([^a-zA-Z0-9_.%-].*)?$"}}
 ads {"action":{"type":"block"},"trigger":{"url-filter":"/landing/"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"/path-only/"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"/path-only/"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?cdn\\.example/adlib/"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?cdn\\.example/adlib/"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document","fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"/path-only/"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document","fetch","font","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^/]+\\.)?cdn\\.example/adlib/"}}
 ads {"action":{"type":"block"},"trigger":{"resource-type":["popup"],"url-filter":"popup-ad"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?important\\.example/x/"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?important\\.example/x/"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document","fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^/]+\\.)?important\\.example/x/"}}
 dns blocks strict.example
 
 # Kinds of files
@@ -122,27 +114,22 @@ dns blocks strict.example
 > ||xhr.example/other$~xhr
 > ||all.example/types^$script,image,css,xhr,frame,font,media,popup,ping,websocket,other
 > ||empty-page.example^$frame,redirect=noopframe
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?frames\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["top-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?pages\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","popup","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?rest\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?rest\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?mixed\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?mixed\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?xhr\\.example/path"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["font","image","media","other","ping","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?xhr\\.example/other"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?xhr\\.example/other"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?all\\.example/types([^a-zA-Z0-9_.%-].*)?$"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","popup","script","style-sheet","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?all\\.example/types([^a-zA-Z0-9_.%-].*)?$"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?empty-page\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document"],"url-filter":"^[^:]+://+([^/]+\\.)?frames\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?pages\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document","fetch","font","and 10 more"],"url-filter":"^[^:]+://+([^/]+\\.)?rest\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document","script"],"url-filter":"^[^:]+://+([^/]+\\.)?mixed\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch"],"url-filter":"^[^:]+://+([^/]+\\.)?xhr\\.example/path"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document","font","image","media","other","ping","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^/]+\\.)?xhr\\.example/other"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document","fetch","font","image","media","other","ping","popup","script","style-sheet","websocket"],"url-filter":"^[^:]+://+([^/]+\\.)?all\\.example/types([^a-zA-Z0-9_.%-].*)?$"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document"],"url-filter":"^[^:]+://+([^/]+\\.)?empty-page\\.example[:/]"}}
 
 # Options that mean nothing, or have a $ or a comma in their value
 > ||spaced.example^$script,_____,domain=site.example
 > ||reason.example^$reason=https://github.com/uBlockOrigin/uAssets/issues/1,script
 > ||pattern.example/img/$domain=/^shop[a-z0-9-]+\.click$/
-ads {"action":{"type":"block"},"trigger":{"if-domain":["*site.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?spaced\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?reason\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"if-top-url":["^https?:\\/\\/(shop[a-z0-9-]+\\.click)[:\\/]"],"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?pattern\\.example/img/"}}
-ads {"action":{"type":"block"},"trigger":{"if-top-url":["^https?:\\/\\/(shop[a-z0-9-]+\\.click)[:\\/]"],"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?pattern\\.example/img/"}}
+ads {"action":{"type":"block"},"trigger":{"if-domain":["*site.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?spaced\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?reason\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"if-top-url":["^https?:\\/\\/(shop[a-z0-9-]+\\.click)[:\\/]"],"resource-type":["child-document","fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^/]+\\.)?pattern\\.example/img/"}}
 
 # Websites of a block
 > ||one.example^$domain=a.example|~b.a.example
@@ -150,12 +137,12 @@ ads {"action":{"type":"block"},"trigger":{"if-top-url":["^https?:\\/\\/(shop[a-z
 > ||three.example^$domain=~name.*
 > ||four.example^$domain=/^moving[0-9]+\.example$/
 > *$script,3p,domain=shop.*
-ads {"action":{"type":"block"},"trigger":{"if-domain":["*a.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?one\\.example[:/?#]"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*b.a.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?one\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"if-domain":["*news.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?two\\.example[:/?#]"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*safe.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?two\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"unless-top-url":["^[^:]+://+([^:/?#]+\\.)?name\\.[^:/?#.]+(\\.[^:/?#.]+)?[:/?#]"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?three\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"if-top-url":["^https?:\\/\\/(moving[0-9]+\\.example)[:\\/]"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?four\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"if-domain":["*a.example"],"url-filter":"^[^:]+://+([^/]+\\.)?one\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*b.a.example"],"url-filter":"^[^:]+://+([^/]+\\.)?one\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"if-domain":["*news.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?two\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*safe.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?two\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"unless-top-url":["^[^:]+://+([^/]+\\.)?name\\.[^:/.]+(\\.[^:/.]+)?[:/]"],"url-filter":"^[^:]+://+([^/]+\\.)?three\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"if-top-url":["^https?:\\/\\/(moving[0-9]+\\.example)[:\\/]"],"url-filter":"^[^:]+://+([^/]+\\.)?four\\.example[:/]"}}
 ads {"action":{"type":"block"},"trigger":{"if-domain":["*shop.ae","*shop.app","*shop.ar","and 112 more"],"load-type":["third-party"],"resource-type":["script"],"url-filter":".*"}}
 
 # $denyallow and $to: a block with its own exceptions, before all other blocks
@@ -163,14 +150,14 @@ ads {"action":{"type":"block"},"trigger":{"if-domain":["*shop.ae","*shop.app","*
 > ##.ad
 > *$script,3p,denyallow=cdn.example|fonts.example,domain=site.example
 > ||login.example^$doc,to=~real.login.example|~edu
-ads {"action":{"type":"block"},"trigger":{"load-context":["top-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?login\\.example[:/?#]"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"load-context":["top-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?real\\.login\\.example[:/?#]"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"load-context":["top-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?edu[:/?#]"}}
-ads {"action":{"selector":".ad","type":"css-display-none"},"trigger":{"url-filter":".*"}}
 ads {"action":{"type":"block"},"trigger":{"if-domain":["*site.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":".*"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*site.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?cdn\\.example[:/?#]"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*site.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?fonts\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?plain\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*site.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?cdn\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*site.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?fonts\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?login\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?real\\.login\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?edu[:/]"}}
+ads {"action":{"selector":".ad","type":"css-display-none"},"trigger":{"url-filter":".*"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?plain\\.example[:/]"}}
 dns blocks plain.example
 
 # $to is written into the address
@@ -179,12 +166,12 @@ dns blocks plain.example
 > ||b.a.example/x$script,to=a.example
 > .gif$image,to=a.example
 > /^https:\/\/[a-z]+\.(?:top|xyz)\/x/$script,to=xyz
-ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?b\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example/pop/x\\.js"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/].*/pop/x\\.js"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?b\\.a\\.example/x"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/].*\\.gif"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"^[^:]+://+([^/]+\\.)?a\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"^[^:]+://+([^/]+\\.)?b\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?a\\.example/pop/x\\.js"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?a\\.example[:/].*/pop/x\\.js"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?b\\.a\\.example/x"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"^[^:]+://+([^/]+\\.)?a\\.example[:/].*\\.gif"}}
 ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^https:\\/\\/[a-z]+\\.xyz\\/x"}}
 
 # Order: generic hides, blocks, exceptions, important blocks, hides of a website, exceptions for pages, paused websites
@@ -200,18 +187,18 @@ ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter
 > @@||must.example^
 > @@||checkout.example^$document
 ads {"action":{"selector":".generic","type":"css-display-none"},"trigger":{"url-filter":".*"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?blocked\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?player\\.example[:/?#]"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?blocked\\.example[:/?#]"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?player\\.example[:/?#]"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?must\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?must\\.example[:/?#]"}}
-ads {"action":{"selector":".specific","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?site\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?blocked\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?player\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?blocked\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?player\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?must\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?must\\.example[:/]"}}
+ads {"action":{"selector":".specific","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^/]+\\.)?site\\.example[:/]"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*checkout.example"],"url-filter":".*"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
-privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?blocked\\.example[:/?#]"}}
-privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?player\\.example[:/?#]"}}
-privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?must\\.example[:/?#]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?blocked\\.example[:/]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?player\\.example[:/]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?must\\.example[:/]"}}
 privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*checkout.example"],"url-filter":".*"}}
 privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
 security {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
@@ -224,7 +211,7 @@ dns allows checkout.example
 # $badfilter cancels the same rule in any list, however its options are written, and no other
 > ||gone.example^$script
 > ||kept.example^
-> ||kept.example^$script,domain=a.example
+> ||stays.example^$script,domain=a.example
 > @@||quiet.example^$generichide
 > ##.generic
 > *$script,denyallow=a.example,domain=b.example
@@ -232,14 +219,15 @@ dns allows checkout.example
 > ! list: privacy-list
 > ||gone.example^$_,script,badfilter
 > ||kept.example^$removeparam=utm_source,badfilter
-> ||kept.example^$domain=name.*,badfilter
+> ||stays.example^$domain=name.*,badfilter
 > @@||quiet.example^$ghide,badfilter
 > *$script,denyallow=a.example,domain=b.example,badfilter
 > *$script,denyallow=x.example,domain=c.example,badfilter
-ads {"action":{"selector":".generic","type":"css-display-none"},"trigger":{"url-filter":".*"}}
 ads {"action":{"type":"block"},"trigger":{"if-domain":["*c.example"],"resource-type":["script"],"url-filter":".*"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*c.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?kept\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*c.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?a\\.example[:/]"}}
+ads {"action":{"selector":".generic","type":"css-display-none"},"trigger":{"url-filter":".*"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?kept\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"if-domain":["*a.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?stays\\.example[:/]"}}
 dns blocks kept.example
 left out cancelledByBadFilter 3
 
@@ -261,30 +249,30 @@ left out cancelledByBadFilter 3
 > 0.0.0.0 listed.example
 > ! list: user-custom-rules
 > ||mine.example^
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?player\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?parent\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?listed\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?mine\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?hides\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"if-domain":["*name.ae","*name.app","*name.ar","and 112 more"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?scoped\\.example[:/?#]"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*video.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?player\\.example/sdk\\.js"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?cdn\\.parent\\.example[:/?#]"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?sub\\.listed\\.example[:/?#]"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?mine\\.example[:/?#]"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?must\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?must\\.example[:/?#]"}}
-privacy {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?listed\\.example[:/?#]"}}
-privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*video.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?player\\.example/sdk\\.js"}}
-privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?cdn\\.parent\\.example[:/?#]"}}
-privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?sub\\.listed\\.example[:/?#]"}}
-privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?mine\\.example[:/?#]"}}
-privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?must\\.example[:/?#]"}}
-custom {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?mine\\.example[:/?#]"}}
-custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*video.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?player\\.example/sdk\\.js"}}
-custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?cdn\\.parent\\.example[:/?#]"}}
-custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?sub\\.listed\\.example[:/?#]"}}
-custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?mine\\.example[:/?#]"}}
-custom {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?must\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?player\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?parent\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?listed\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?mine\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?hides\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"if-domain":["*name.ae","*name.app","*name.ar","and 112 more"],"url-filter":"^[^:]+://+([^/]+\\.)?scoped\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*video.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?player\\.example/sdk\\.js"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^/]+\\.)?cdn\\.parent\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^/]+\\.)?sub\\.listed\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^/]+\\.)?mine\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?must\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?must\\.example[:/]"}}
+privacy {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?listed\\.example[:/]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*video.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?player\\.example/sdk\\.js"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^/]+\\.)?cdn\\.parent\\.example[:/]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^/]+\\.)?sub\\.listed\\.example[:/]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^/]+\\.)?mine\\.example[:/]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?must\\.example[:/]"}}
+custom {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?mine\\.example[:/]"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*video.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?player\\.example/sdk\\.js"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^/]+\\.)?cdn\\.parent\\.example[:/]"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^/]+\\.)?sub\\.listed\\.example[:/]"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^/]+\\.)?mine\\.example[:/]"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?must\\.example[:/]"}}
 dns blocks hides.example
 dns blocks listed.example
 dns blocks mine.example
@@ -314,10 +302,10 @@ ads {"action":{"selector":"#three, .one, .star, .two","type":"css-display-none"}
 ads {"action":{"selector":".without-name","type":"css-display-none"},"trigger":{"unless-domain":["*name.ae","*name.app","*name.ar","and 112 more"],"url-filter":".*"}}
 ads {"action":{"selector":".star-without, .without","type":"css-display-none"},"trigger":{"unless-domain":["*spared.example"],"url-filter":".*"}}
 ads {"action":{"selector":".moving","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^https?:\\/\\/(moving[0-9]+\\.example)[:\\/]"}}
-ads {"action":{"selector":".name","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?name\\.[^:/?#.]+(\\.[^:/?#.]+)?[:/?#]"}}
-ads {"action":{"selector":".name-without","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*mail.name.com"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?name\\.[^:/?#.]+(\\.[^:/?#.]+)?[:/?#]"}}
-ads {"action":{"selector":".on-site","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?site\\.example[:/?#]"}}
-ads {"action":{"selector":".without-app","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*app.site.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?site\\.example[:/?#]"}}
+ads {"action":{"selector":".name","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^/]+\\.)?name\\.[^:/.]+(\\.[^:/.]+)?[:/]"}}
+ads {"action":{"selector":".name-without","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*mail.name.com"],"url-filter":"^[^:]+://+([^/]+\\.)?name\\.[^:/.]+(\\.[^:/.]+)?[:/]"}}
+ads {"action":{"selector":".on-site","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^/]+\\.)?site\\.example[:/]"}}
+ads {"action":{"selector":".without-app","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*app.site.example"],"url-filter":"^[^:]+://+([^/]+\\.)?site\\.example[:/]"}}
 left out unsupportedDomainConstraint 1
 
 # Exceptions for hides
@@ -331,9 +319,9 @@ left out unsupportedDomainConstraint 1
 > #@#.everywhere
 > name.*##.of-name
 > www.name.*#@#.of-name
-ads {"action":{"selector":".child","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*app.child.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?child\\.example[:/?#]"}}
-ads {"action":{"selector":".of-name","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*www.name.ae","*www.name.app","*www.name.ar","and 112 more"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?name\\.[^:/?#.]+(\\.[^:/?#.]+)?[:/?#]"}}
-ads {"action":{"selector":".only-there","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?there\\.example[:/?#]"}}
+ads {"action":{"selector":".child","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*app.child.example"],"url-filter":"^[^:]+://+([^/]+\\.)?child\\.example[:/]"}}
+ads {"action":{"selector":".of-name","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*www.name.ae","*www.name.app","*www.name.ar","and 112 more"],"url-filter":"^[^:]+://+([^/]+\\.)?name\\.[^:/.]+(\\.[^:/.]+)?[:/]"}}
+ads {"action":{"selector":".only-there","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^/]+\\.)?there\\.example[:/]"}}
 
 # $generichide, $specifichide and $elemhide
 > ||quiet.example/ads.js
@@ -351,10 +339,9 @@ ads {"action":{"selector":".only-there","type":"css-display-none"},"trigger":{"r
 > @@||wild*.example^$ghide
 ads {"action":{"selector":".generic","type":"css-display-none"},"trigger":{"url-filter":".*"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*calm.example","*listed.example","*quiet.example","and 115 more"],"url-filter":".*"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?quiet\\.example/ads\\.js"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?quiet\\.example/ads\\.js"}}
-ads {"action":{"selector":".box","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*sub.other.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?other\\.example[:/?#]"}}
-ads {"action":{"selector":".box","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?quiet\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["child-document","fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^/]+\\.)?quiet\\.example/ads\\.js"}}
+ads {"action":{"selector":".box","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*sub.other.example"],"url-filter":"^[^:]+://+([^/]+\\.)?other\\.example[:/]"}}
+ads {"action":{"selector":".box","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^/]+\\.)?quiet\\.example[:/]"}}
 globalProcedural {"baseSelector":".card","excludedDomains":["calm.example","listed.example","quiet.example","and 115 more"],"raw":"##.card:has-text(Sponsored)","steps":[{"arg":"Sponsored","op":"has-text"}]}
 proceduralByDomain quiet.example {"baseSelector":".box","raw":"##.box:has-text(Ad)","steps":[{"arg":"Ad","op":"has-text"}]}
 left out unsupportedModifier 1
@@ -366,7 +353,7 @@ left out unsupportedModifier 1
 > consent.video.example##body.modern
 > shop.example##+js(trusted-click-element, .reject)
 > shop.example##.cookie-banner
-ads {"action":{"selector":".cookie-banner","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?shop\\.example[:/?#]"}}
+ads {"action":{"selector":".cookie-banner","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^/]+\\.)?shop\\.example[:/]"}}
 clicksByDomain consent.name.* {"conditions":[],"delay":0,"steps":[{"path":["form button"]}]}
 clicksByDomain consent.video.example {"conditions":[],"delay":0,"steps":[{"path":["form button"]}]}
 clicksByDomain shop.example {"conditions":[],"delay":0,"steps":[{"path":[".reject"]}]}
@@ -376,13 +363,13 @@ clicksByDomain shop.example {"conditions":[],"delay":0,"steps":[{"path":[".rejec
 > a.example##html>body>div:first-child
 > a.example##body > div.ad:nth-of-type(2)
 > a.example##.wrapper > div:nth-of-type(7)
-ads {"action":{"selector":".wrapper > div:nth-of-type(7), body > div.ad:nth-of-type(2)","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/?#]"}}
+ads {"action":{"selector":".wrapper > div:nth-of-type(7), body > div.ad:nth-of-type(2)","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^/]+\\.)?a\\.example[:/]"}}
 left out positionOnly 2
 
 # but someone's own rule may
 > ! list: user-custom-rules
 > a.example##body > div:nth-of-type(2)
-custom {"action":{"selector":"body > div:nth-of-type(2)","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/?#]"}}
+custom {"action":{"selector":"body > div:nth-of-type(2)","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^/]+\\.)?a\\.example[:/]"}}
 
 # Selectors that would be refused, some from real lists
 > ##.valid
@@ -460,8 +447,8 @@ proceduralByDomain b.example {"baseSelector":"li","raw":"##li:contains(Ad)","ste
 > a.example#$#body { overflow: auto !important; }
 > a.example#$?#li:contains(Ad) { remove: true; }
 > a.example##.inline {height: 0px !important;}
-ads {"action":{"selector":".ad:has(img)","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/?#]"}}
-ads {"action":{"selector":".ad, .hidden","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/?#]"}}
+ads {"action":{"selector":".ad:has(img)","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^/]+\\.)?a\\.example[:/]"}}
+ads {"action":{"selector":".ad, .hidden","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^/]+\\.)?a\\.example[:/]"}}
 proceduralByDomain a.example {"baseSelector":"body","raw":"##body:style(overflow: auto !important;)","steps":[{"arg":"overflow: auto !important;","op":"style"}]}
 proceduralByDomain a.example {"baseSelector":"li","raw":"##li:contains(Ad):remove()","steps":[{"arg":"Ad","op":"has-text"},{"arg":"","op":"remove"}]}
 proceduralByDomain a.example {"baseSelector":".inline","raw":"##.inline:style(height: 0px !important;)","steps":[{"arg":"height: 0px !important;","op":"style"}]}
@@ -530,7 +517,7 @@ left out unsupportedExtendedSyntax 1
 > f.example##+js(set, ads, false)
 > @@||f.example^$document,domain=other.*
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*e.example"],"url-filter":".*"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*other.ae","*other.app","*other.ar","and 112 more"],"load-context":["top-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?f\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*other.ae","*other.app","*other.ar","and 112 more"],"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?f\\.example[:/]"}}
 dns allows e.example
 scriptletsByDomain d.example {"args":["ads","false"],"excludedDomains":["sub.d.example"],"name":"set-constant"}
 scriptletsByDomain f.example {"args":["ads","false"],"name":"set-constant"}
@@ -573,14 +560,14 @@ left out htmlFilter 1
 > *$script,redirect-rule=noopjs,domain=c.example
 > @@*$redirect-rule=noopjs,domain=c.example
 scriptletsByDomain a.example {"args":["script","*"],"name":"stand-in"}
-scriptletsByDomain a.example {"args":["script","/^[^:]+://+([^:/?#]+\\.)?ads\\.example[:/?#]/i"],"name":"stand-in"}
-scriptletsByDomain a.example {"args":["request","/^[^:]+://+([^:/?#]+\\.)?ads\\.example[:/?#]/i"],"name":"stand-in"}
-scriptletsByDomain a.example {"args":["image","/^[^:]+://+([^:/?#]+\\.)?ads\\.example[:/?#]/i"],"name":"stand-in"}
+scriptletsByDomain a.example {"args":["script","/^[^:]+://+([^/]+\\.)?ads\\.example[:/]/i"],"name":"stand-in"}
+scriptletsByDomain a.example {"args":["request","/^[^:]+://+([^/]+\\.)?ads\\.example[:/]/i"],"name":"stand-in"}
+scriptletsByDomain a.example {"args":["image","/^[^:]+://+([^/]+\\.)?ads\\.example[:/]/i"],"name":"stand-in"}
 scriptletsByDomain a.example {"args":["script","*","google-ima"],"name":"stand-in"}
 scriptletsByDomain a.example {"args":["request","*","vmap"],"name":"stand-in"}
 scriptletsByDomain a.example {"args":["media","*","always"],"name":"stand-in"}
 scriptletsByDomain a.example {"args":["media","*"],"name":"stand-in"}
-scriptletsByDomain b.example {"args":["script","/^[^:]+://+([^:/?#]+\\.)?www\\.b\\.example/ads\\.js/i"],"name":"stand-in"}
+scriptletsByDomain b.example {"args":["script","/^[^:]+://+([^/]+\\.)?www\\.b\\.example/ads\\.js/i"],"name":"stand-in"}
 left out unsupportedModifier 10
 
 # Content policies
@@ -602,9 +589,9 @@ left out unsupportedModifier 6
 > @@||t.example/go/on^$doc,urlskip
 > ||u.example^$urlskip=?url
 > ||u.example^$urlskip=?url,badfilter
-skipRules {"address":"/^[^:]+://+([^:/?#]+\\.)?t\\.example/go([^a-zA-Z0-9_.%-].*)?$/i","steps":["/x(.+)$/","-base64","+https"],"websites":["a.t.example","b.t.example"]}
-skipRules {"address":"/^[^:]+://+([^:/?#]+\\.)?t\\.example/go/on([^a-zA-Z0-9_.%-].*)?$/i","steps":[]}
-skipRules {"address":"/^[^:]+://+([^:/?#]+\\.)?t\\.example/go\\?/i","steps":["?url"]}
+skipRules {"address":"/^[^:]+://+([^/]+\\.)?t\\.example/go([^a-zA-Z0-9_.%-].*)?$/i","steps":["/x(.+)$/","-base64","+https"],"websites":["a.t.example","b.t.example"]}
+skipRules {"address":"/^[^:]+://+([^/]+\\.)?t\\.example/go/on([^a-zA-Z0-9_.%-].*)?$/i","steps":[]}
+skipRules {"address":"/^[^:]+://+([^/]+\\.)?t\\.example/go\\?/i","steps":["?url"]}
 left out cancelledByBadFilter 1
 left out unsupportedModifier 3
 
@@ -695,10 +682,10 @@ dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"remov
 > !#endif
 > ||after.example^
 > !#endif
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?safari\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?ublock\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?nested\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?after\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?safari\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?ublock\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?nested\\.example[:/]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?after\\.example[:/]"}}
 dns blocks after.example
 dns blocks nested.example
 dns blocks safari.example
@@ -711,7 +698,7 @@ dns blocks ublock.example
 > !#else
 > ||mac.example^
 > !#endif
-ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?phone\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?phone\\.example[:/]"}}
 dns blocks phone.example
 
 # Left out: rules whose only websites cannot be read (one has a no-break space in it), or they would hold on all

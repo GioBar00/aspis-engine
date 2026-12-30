@@ -29,6 +29,9 @@ public struct LinkCleaner: Sendable {
         guard ["http", "https"].contains(link.scheme?.lowercased()), let host = link.host()?.lowercased(),
               var parts = URLComponents(url: link, resolvingAgainstBaseURL: false), let items = parts.percentEncodedQueryItems
         else { return link }
+        // As Safari asks for it, and as the patterns expect it.
+        var address = parts
+        if address.percentEncodedPath.isEmpty { address.percentEncodedPath = "/" }
 
         let names = Set(items.map { $0.name.removingPercentEncoding ?? $0.name })
         let isSpared = spared.contains { DomainNormalizer.domain(host, matchesScope: $0) }
@@ -36,7 +39,7 @@ public struct LinkCleaner: Sendable {
         for rule in rules where !isSpared {
             // Only a few rules are about a code in this link, so the slow look at the address comes last.
             let found = names.intersection(rule.action.redirect?.transform.queryTransform.removeParams ?? []).subtracting(codes)
-            if !found.isEmpty, applies(rule.condition, to: link.absoluteString, on: host) { codes.formUnion(found) }
+            if !found.isEmpty, applies(rule.condition, to: address.string ?? link.absoluteString, on: host) { codes.formUnion(found) }
         }
         guard !codes.isEmpty else { return link }
         let kept = items.filter { !codes.contains($0.name.removingPercentEncoding ?? $0.name) }
