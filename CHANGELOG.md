@@ -11,6 +11,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0.0 every ne
 - From iOS 26 and macOS 26 on, a block for files and frames is one rule instead of two. With simpler patterns for hosts, what Safari makes of 12 usual
   lists is a fifth smaller: 170 instead of 210 MB. `SafariRuleCompiler(knowsFrames:)` chooses between the two forms.
 - `@@||example.com/shop/$document` turns off everything on these pages, as `@@||example.com^$document` does for a whole website. Until now it only let them open.
+  In uBlock Origin's own lists (`ublock-…`), both only let the page open, as they do there.
 - The report names each procedural selector that is left out, and procedural and scriptlet rules whose only websites cannot be read.
 - `##svg|a` and `:lang("en)` are left out. Safari does not know such selectors, and would drop others with them.
 - `SafariContentBlockerRule.json` is a rule as Safari reads it, in place of `CompiledSlotPayload.encoded`.

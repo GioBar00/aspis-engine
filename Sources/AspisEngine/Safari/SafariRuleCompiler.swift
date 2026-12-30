@@ -51,8 +51,8 @@ public struct SafariRuleCompiler: Sendable {
 
         // 2. Each rule by itself, on all cores
         let blockedHosts = BlockedHosts.bySlot(parsedLists, badFilters: badFilters)
-        let parts = parsedLists.flatMap { list in SafariPart.sources(of: list).map { (list.slot, $0) } }
-            .concurrentMap { slot, source in SafariPart(source, slot: slot, exceptions: exceptions, blockedHosts: blockedHosts[slot], knowsFrames: knowsFrames) }
+        let parts = parsedLists.flatMap { list in SafariPart.sources(of: list).map { (list, $0) } }
+            .concurrentMap { list, source in SafariPart(source, of: list, exceptions: exceptions, blockedHosts: blockedHosts[list.slot], knowsFrames: knowsFrames) }
 
         // 3. The parts put together, without repeats. The blockers do not depend on each other here.
         let genericHosts = hideExceptions.genericHosts

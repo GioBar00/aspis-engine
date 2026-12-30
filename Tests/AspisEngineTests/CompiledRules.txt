@@ -188,6 +188,8 @@ ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter
 > @@||checkout.example^$document
 > @@||shop.example/pay/$document,subdocument
 > @@/pay/open$document
+> ! list: ublock-unbreak
+> @@||opened.example^$document
 ads {"action":{"selector":".generic","type":"css-display-none"},"trigger":{"url-filter":".*"}}
 ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?blocked\\.example[:/]"}}
 ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?player\\.example[:/]"}}
@@ -197,6 +199,7 @@ ads {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+:/
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["child-document"],"url-filter":"^[^:]+://+([^/]+\\.)?shop\\.example/pay/"}}
 ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?must\\.example[:/]"}}
 ads {"action":{"selector":".specific","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^/]+\\.)?site\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?opened\\.example[:/]"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*checkout.example"],"url-filter":".*"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-top-url":["^[^:]+://+([^/]+\\.)?shop\\.example/pay/"],"url-filter":".*"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["top-document"],"url-filter":"/pay/open"}}
@@ -215,6 +218,7 @@ custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank
 dns blocks must.example
 dns allows blocked.example
 dns allows checkout.example
+dns allows opened.example
 
 # $badfilter cancels the same rule in any list, however its options are written, and no other
 > ||gone.example^$script
@@ -521,11 +525,12 @@ left out unsupportedExtendedSyntax 1
 > c.example#@#+js()
 > sub.d.example#@#+js(set, ads, false)
 > e.example##+js(set, ads, false)
-> @@||e.example^$document
 > f.example##+js(set, ads, false)
+> ! list: privacy-list
+> @@||e.example^$document
 > @@||f.example^$document,domain=other.*
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*e.example"],"url-filter":".*"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*other.ae","*other.app","*other.ar","and 112 more"],"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?f\\.example[:/]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*e.example"],"url-filter":".*"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*other.ae","*other.app","*other.ar","and 112 more"],"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?f\\.example[:/]"}}
 dns allows e.example
 scriptletsByDomain d.example {"args":["ads","false"],"excludedDomains":["sub.d.example"],"name":"set-constant"}
 scriptletsByDomain f.example {"args":["ads","false"],"name":"set-constant"}

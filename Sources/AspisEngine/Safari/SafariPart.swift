@@ -24,6 +24,8 @@ struct SafariPart: Sendable {
     let exceptions: Exceptions
     /// Whether Safari can tell pages and frames apart by the kind of file (`child-document`).
     let knowsFrames: Bool
+    /// What `@@…$document` does in this list (`ParsedFilterList.exemptsWholePages`).
+    let exemptsWholePages: Bool
     /// Those of its blocker, while the part is made. They take too much memory to keep.
     private(set) var blockedHosts: BlockedHosts?
 
@@ -38,8 +40,9 @@ struct SafariPart: Sendable {
     private(set) var skipped: [SkipReason: Int] = [:]
     var writer = JSONWriter()
 
-    init(_ source: Source, slot: ContentBlockerSlot, exceptions: Exceptions, blockedHosts: BlockedHosts?, knowsFrames: Bool) {
-        self.slot = slot
+    init(_ source: Source, of list: ParsedFilterList, exceptions: Exceptions, blockedHosts: BlockedHosts?, knowsFrames: Bool) {
+        slot = list.slot
+        exemptsWholePages = list.exemptsWholePages
         self.blockedHosts = blockedHosts
         self.exceptions = exceptions
         self.knowsFrames = knowsFrames
