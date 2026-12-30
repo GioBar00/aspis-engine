@@ -28,8 +28,6 @@ struct JSONWriter {
 
     mutating func bool(_ value: Bool) { raw(value ? "true" : "false") }
 
-    mutating func integer(_ value: Int) { raw(String(value)) }
-
     mutating func string(_ text: String) {
         separate()
         bytes.append(.quote)
