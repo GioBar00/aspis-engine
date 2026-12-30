@@ -71,7 +71,7 @@ extension SafariPart {
 
         switch WebKitRegexTranslator.translate(pattern: rule.pattern, isRegex: rule.isRegex) {
         case .regexes(let urlFilters):
-            let pages = conditions.allSatisfy(\.isEmpty) ? Self.exemptingPages(of: rule, at: urlFilters) : nil
+            let pages = exemptsWholePages && conditions.allSatisfy(\.isEmpty) ? Self.exemptingPages(of: rule, at: urlFilters) : nil
             if let pages { pageExceptions.append(written(pages)) }
             let allLoads = loads(of: rule, exemptsPages: pages != nil)
             for condition in conditions {

@@ -21,5 +21,8 @@ public struct ParsedFilterList: Sendable {
     /// How many rules were left out, and why.
     public internal(set) var skipped: [SkipReason: Int] = [:]
 
+    /// Whether `@@||example.com^$document` turns off everything on these pages. In uBlock Origin's own lists it only lets the pages open.
+    var exemptsWholePages: Bool { !listID.hasPrefix("ublock-") }
+
     mutating func skip(_ reason: SkipReason) { skipped[reason, default: 0] += 1 }
 }

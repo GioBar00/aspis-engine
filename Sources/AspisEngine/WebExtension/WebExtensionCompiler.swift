@@ -97,7 +97,7 @@ public struct WebExtensionCompiler: Sendable {
     }
 
     private static func exemptSites(in lists: [ParsedFilterList], badFilters: BadFilters) -> Set<String> {
-        Set(lists.lazy.flatMap(\.networkRules).filter { rule in
+        Set(lists.lazy.filter(\.exemptsWholePages).flatMap(\.networkRules).filter { rule in
             rule.isPageException && !rule.isBadFilter && !rule.isRegex && rule.loadType == nil && rule.sites == .everywhere && rule.modifiers.isEmpty
                 && !badFilters.cancels(rule)
         }.compactMap { WebKitRegexTranslator.extractPureDomain(from: $0.pattern) })
