@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 
-import Foundation
+public import Foundation
 
 /// A copy of the built-in lists' scriptlet rules that ships inside the Safari web extension.
 ///
@@ -257,7 +257,7 @@ public struct ScriptletSnapshot: Equatable, Sendable {
     }
 
     public static func shardFileName(_ shard: Int) -> String {
-        String(format: "shard-%02d.js", shard)
+        "shard-\(shard < 10 ? "0" : "")\(shard).js"
     }
 
     /// The content script for one shard: its table and the lookup of the page's host.

@@ -21,18 +21,8 @@ public struct EntityDomain: Hashable, Sendable, Comparable {
         let body = String(token.dropLast(2)).lowercased()
         guard !body.isEmpty, body.utf8.count <= 200 else { return nil }
         var labels: [String] = []
-        for rawLabel in body.split(separator: ".", omittingEmptySubsequences: false) {
-            guard !rawLabel.isEmpty, rawLabel.count <= 63 else { return nil }
-            let label: String
-            if rawLabel.utf8.allSatisfy({ $0 < 0x80 }) {
-                label = String(rawLabel)
-            } else {
-                guard let encoded = DomainNormalizer.punycodeEncodeLabel(String(rawLabel)) else { return nil }
-                label = encoded
-            }
-            guard !label.hasPrefix("-"), !label.hasSuffix("-"),
-                  label.utf8.allSatisfy({ ($0 >= 97 && $0 <= 122) || ($0 >= 48 && $0 <= 57) || $0 == 45 || $0 == 95 })
-            else { return nil }
+        for part in body.split(separator: ".", omittingEmptySubsequences: false) {
+            guard let label = DomainNormalizer.encodedLabel(part, allowsUnderscore: true) else { return nil }
             labels.append(label)
         }
         name = labels.joined(separator: ".")

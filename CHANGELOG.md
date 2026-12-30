@@ -9,6 +9,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0.0 every ne
 - `##svg|a` and `:lang("en)` are left out. Safari does not know such selectors, and would drop others with them.
 - `SafariContentBlockerRule.json` is a rule as Safari reads it, in place of `CompiledSlotPayload.encoded`.
 - `CSSSelectorValidator.isChunkSafe` is no longer public.
+- Building needs Swift 6.2, which comes with Xcode 26. The compiler now also checks memory safety.
 - New types for what a rule says: `SiteList` for its websites, `ResourceTypes` and `Modifier` for its options. Procedural rules are `CosmeticRule`s too.
   A rule keeps neither its text nor its blocker, and a list counts what it left out in `skipped`.
 - `FilterListMetadata(of:)` reads the header of a list, in place of `FilterPreprocessor.extractMetadata(from:)`.

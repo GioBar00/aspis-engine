@@ -13,7 +13,7 @@ extension String {
     func withBytes<Result>(_ body: (Bytes) throws -> Result) rethrows -> Result {
         if #available(iOS 26, macOS 26, visionOS 26, *) { return try body(utf8.span) }
         var text = self
-        return try text.withUTF8 { try body(Span(_unsafeElements: $0)) }
+        return try text.withUTF8 { try unsafe body(Span(_unsafeElements: $0)) }
     }
 
     /// Whether this text is in it, compared byte by byte. `contains("()")` compares characters, which takes far longer.
@@ -22,7 +22,7 @@ extension String {
     }
 
     init(_ bytes: Bytes) {
-        self = bytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+        self = bytes.withUnsafeBufferPointer { unsafe String(decoding: $0, as: UTF8.self) }
     }
 }
 
@@ -43,6 +43,8 @@ extension UInt8 {
     var isDigit: Bool { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(self) }
     var isLowercaseLetter: Bool { (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(self) }
     var isLetter: Bool { (self | 0x20).isLowercaseLetter }
+    /// Whether the name of a website can have it, once it is in lowercase ASCII.
+    var isInNames: Bool { isLowercaseLetter || isDigit || self == .hyphen }
 }
 
 extension Span where Element == UInt8 {

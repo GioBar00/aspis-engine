@@ -3,7 +3,7 @@
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 
 import CryptoKit
-import Foundation
+public import Foundation
 
 // What the scripts of Aspis: Extra get. A changed name here has to change there, too.
 

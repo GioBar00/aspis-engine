@@ -3,7 +3,7 @@
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 
 import CryptoKit
-import Foundation
+public import Foundation
 
 extension Data {
     public var sha256Hex: String { SHA256.hash(data: self).hexadecimal }

@@ -3,7 +3,7 @@
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 
 public import AspisRuleSlots
-import Foundation
+public import Foundation
 
 /// Turns filter lists, the person's own rules and the paused websites into the rules of Safari's five content blockers.
 public struct SafariRuleCompiler: Sendable {
