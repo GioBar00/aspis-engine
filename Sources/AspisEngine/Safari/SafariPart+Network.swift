@@ -3,6 +3,13 @@
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 import AspisRuleSlots
 
+/// A block that leaves out some hosts or websites, followed by the `ignore-previous-rules` rules for them. The rules for pages and frames
+/// have another place in the blocker than those for files.
+struct ExceptedBlock: Hashable, Sendable {
+    var forPages: [WrittenRule] = []
+    var forOthers: [WrittenRule] = []
+}
+
 extension SafariPart {
     /// The pages a rule is about. WebKit takes only one of these conditions in each trigger.
     private struct PageCondition {
@@ -20,6 +27,9 @@ extension SafariPart {
         var types: ResourceTypes?
         /// Whether the rule turns blocking off on whole pages.
         var isPageException = false
+
+        /// Whether the rule can also be about a page or a frame.
+        var includeDocuments: Bool { types.map { !$0.isDisjoint(with: .documents) } ?? true }
     }
 
     mutating func add(_ rule: NetworkRule) {
@@ -95,7 +105,7 @@ extension SafariPart {
 
     /// A block and the rules for what it leaves out: the hosts of `$denyallow=` and `$to=~host`, or the subdomains in
     /// `$domain=a.com|~b.a.com`. `nil` for a rule without any of these, or one that WebKit cannot express.
-    private mutating func exceptedBlock(for rule: NetworkRule) -> [WrittenRule]? {
+    private mutating func exceptedBlock(for rule: NetworkRule) -> ExceptedBlock? {
         // An exception cannot have exceptions: a rule behind it could not bring back only what it lifted.
         guard !rule.isException, !rule.modifiers.isEmpty || !rule.sites.excluded.isEmpty,
               !rule.hasConflictingLoadType, !rule.sites.widensInSafari, rule.sites.excludedEntities.isEmpty, rule.sites.patterns.isEmpty
@@ -113,16 +123,17 @@ extension SafariPart {
             guard case .regexes(let filters) = WebKitRegexTranslator.translate(pattern: rule.pattern, isRegex: rule.isRegex) else { return nil }
             urlFilters = filters
         }
-        let allLoads = loads(of: rule)
+        let allLoads = loads(of: rule, separatesFrames: true)
         guard !urlFilters.isEmpty, !allLoads.isEmpty else { return nil }
 
-        var block: [WrittenRule] = []
+        var block = ExceptedBlock()
         let unlessSites = sites.isEmpty ? otherSites : []
         func add(_ urlFilters: [String], on sites: [String], lifts: Bool, to part: inout Self) {
             for urlFilter in urlFilters {
                 for loads in allLoads {
                     let condition = PageCondition(ifDomain: sites, unlessDomain: unlessSites)
-                    block.append(part.written(part.native(rule, urlFilter: urlFilter, on: condition, for: loads, lifts: lifts)))
+                    let native = part.written(part.native(rule, urlFilter: urlFilter, on: condition, for: loads, lifts: lifts))
+                    if loads.includeDocuments { block.forPages.append(native) } else { block.forOthers.append(native) }
                 }
             }
         }
@@ -156,11 +167,13 @@ extension SafariPart {
     }
 
     /// The loads a rule is about, each for a native rule of its own.
-    /// - Parameter isForPagesOfHost: Whether another rule already turns off everything on the pages it is about.
-    private func loads(of rule: NetworkRule, isForPagesOfHost: Bool = false) -> [Loads] {
+    /// - Parameters:
+    ///   - isForPagesOfHost: Whether another rule already turns off everything on the pages it is about.
+    ///   - separatesFrames: Whether files and frames need rules of their own, though Safari could take one for both.
+    private func loads(of rule: NetworkRule, isForPagesOfHost: Bool = false, separatesFrames: Bool = false) -> [Loads] {
         func only(_ types: ResourceTypes) -> [Loads] {
             if types.isEmpty { return [] }
-            if knowsFrames || types.isSuperset(of: .documents) { return [Loads(types: types)] }
+            if (knowsFrames && !separatesFrames) || types.isSuperset(of: .documents) { return [Loads(types: types)] }
             return [types.subtracting(.documents), types.intersection(.documents)].filter { !$0.isEmpty }.map { Loads(types: $0) }
         }
         let named = rule.types.subtracting(rule.excludedTypes)

@@ -150,13 +150,13 @@ ads {"action":{"type":"block"},"trigger":{"if-domain":["*shop.ae","*shop.app","*
 > ##.ad
 > *$script,3p,denyallow=cdn.example|fonts.example,domain=site.example
 > ||login.example^$doc,to=~real.login.example|~edu
-ads {"action":{"type":"block"},"trigger":{"if-domain":["*site.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":".*"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*site.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?cdn\\.example[:/]"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*site.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?fonts\\.example[:/]"}}
 ads {"action":{"type":"block"},"trigger":{"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?login\\.example[:/]"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?real\\.login\\.example[:/]"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?edu[:/]"}}
 ads {"action":{"selector":".ad","type":"css-display-none"},"trigger":{"url-filter":".*"}}
+ads {"action":{"type":"block"},"trigger":{"if-domain":["*site.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":".*"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*site.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?cdn\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*site.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?fonts\\.example[:/]"}}
 ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?plain\\.example[:/]"}}
 dns blocks plain.example
 
@@ -223,9 +223,9 @@ dns allows checkout.example
 > @@||quiet.example^$ghide,badfilter
 > *$script,denyallow=a.example,domain=b.example,badfilter
 > *$script,denyallow=x.example,domain=c.example,badfilter
+ads {"action":{"selector":".generic","type":"css-display-none"},"trigger":{"url-filter":".*"}}
 ads {"action":{"type":"block"},"trigger":{"if-domain":["*c.example"],"resource-type":["script"],"url-filter":".*"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*c.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?a\\.example[:/]"}}
-ads {"action":{"selector":".generic","type":"css-display-none"},"trigger":{"url-filter":".*"}}
 ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?kept\\.example[:/]"}}
 ads {"action":{"type":"block"},"trigger":{"if-domain":["*a.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?stays\\.example[:/]"}}
 dns blocks kept.example

@@ -26,8 +26,9 @@ struct Room {
 /// The rules of one content blocker, by what they do. In a blocker the last rule that matches decides, so their order matters.
 struct SafariBlocker: Sendable {
     let slot: ContentBlockerSlot
-    /// Blocks that leave out some hosts or sites, each followed by its `ignore-previous-rules` rules. They come before all others, so the
-    /// exceptions cannot lift those, nor the generic hides on a left-out page.
+    /// Blocks that leave out some hosts or sites, each followed by its `ignore-previous-rules` rules. They come before all other blocks, so
+    /// the exceptions cannot lift those. The ones for pages and frames also come before the generic hides, or a left-out page would lose these.
+    private var exceptedPageBlocks: [WrittenRule] = []
     private var exceptedBlocks: [WrittenRule] = []
     private var blocks: [WrittenRule] = []
     /// Blocks of full blockers, and after those of each one the rule that lifts them where that blocker does nothing.
@@ -39,7 +40,7 @@ struct SafariBlocker: Sendable {
 
     init(_ slot: ContentBlockerSlot, parts: [SafariPart], maxSelectors: Int, maxSelectorBytes: Int) {
         self.slot = slot
-        var blocks = Unique<WrittenRule>(), important = Unique<WrittenRule>(), excepted = Unique<[WrittenRule]>()
+        var blocks = Unique<WrittenRule>(), important = Unique<WrittenRule>(), excepted = Unique<ExceptedBlock>()
         for part in parts {
             for rule in part.blocks { blocks.append(rule) }
             for rule in part.importantBlocks { important.append(rule) }
@@ -49,7 +50,8 @@ struct SafariBlocker: Sendable {
         }
         self.blocks = blocks.elements
         importantBlocks = important.elements
-        exceptedBlocks = excepted.elements.flatMap(\.self)
+        exceptedPageBlocks = excepted.elements.flatMap(\.forPages)
+        exceptedBlocks = excepted.elements.flatMap(\.forOthers)
         hides = HidingRules(parts, maxSelectors: maxSelectors, maxBytes: maxSelectorBytes)
     }
 
@@ -81,7 +83,7 @@ struct SafariBlocker: Sendable {
         for index in blockers.indices {
             let blocker = blockers[index]
             var room = limit
-            for rules in [blocker.importantBlocks, blocker.hides.generic, blocker.hides.specific, blocker.exceptedBlocks] {
+            for rules in [blocker.importantBlocks, blocker.hides.generic, blocker.hides.specific, blocker.exceptedPageBlocks, blocker.exceptedBlocks] {
                 room.reserve(rules)
             }
             let staying = blocker.blocks.prefix { room.take($0) }.count
@@ -126,12 +128,13 @@ struct SafariBlocker: Sendable {
     ///   6. `$document` page-wide exceptions (overrides #1–#5, both network & cosmetic)
     ///   7. The rule for the paused websites (always last, always wins)
     ///
-    /// Blocks with exceptions of their own (`$denyallow`) come before #1, so that those exceptions lift nothing else.
+    /// Blocks with exceptions of their own (`$denyallow`) come before the other blocks, and the ones for pages
+    /// and frames before #1, so that those exceptions lift nothing else.
     /// - Parameter limit: How much fits besides the rule for the paused websites.
     func payload(with shared: Shared, limit: Room, pause: WrittenRule?) -> CompiledSlotPayload {
         // The exceptions of others only go where there are rules they can lift. A blocker always keeps its own, even if it has no blocks
         // (e.g. standalone unbreak list).
-        let hasBlocks = ![blocks, movedBlocks, exceptedBlocks, importantBlocks].allSatisfy(\.isEmpty)
+        let hasBlocks = ![blocks, movedBlocks, exceptedPageBlocks, exceptedBlocks, importantBlocks].allSatisfy(\.isEmpty)
         let hasContent = hasBlocks || !hides.generic.isEmpty || !hides.specific.isEmpty
         func merged(_ own: Unique<WrittenRule>, _ all: Unique<WrittenRule>, if isNeeded: Bool) -> [WrittenRule] {
             isNeeded ? own.elements + all.elements.filter { !own.contains($0) } : own.elements
@@ -152,13 +155,14 @@ struct SafariBlocker: Sendable {
         let specific = take(hides.specific)
         // A block must never lose its exceptions, so these are taken all or not at all.
         var afterwards = remaining
+        afterwards.reserve(exceptedPageBlocks)
         afterwards.reserve(exceptedBlocks)
         let fits = afterwards.rules >= 0 && afterwards.bytes >= 0
-        if !fits { overflow += exceptedBlocks.count }
-        let excepted = take(fits ? exceptedBlocks : [])
+        if !fits { overflow += exceptedPageBlocks.count + exceptedBlocks.count }
+        let excepted = (pages: take(fits ? exceptedPageBlocks : []), others: take(fits ? exceptedBlocks : []))
         let moved = take(movedBlocks)
         let others = take(blocks)
-        let ordered = [excepted, generic, moved, others, forLoads, important, specific, forPages]
+        let ordered = [excepted.pages, generic, moved, excepted.others, others, forLoads, important, specific, forPages]
         return CompiledSlotPayload(slot: slot, rules: ordered.flatMap(\.self) + (pause.map { [$0] } ?? []), overflowCount: overflow)
     }
 }

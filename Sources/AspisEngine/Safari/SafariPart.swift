@@ -29,8 +29,7 @@ struct SafariPart: Sendable {
 
     var blocks: [WrittenRule] = []
     var importantBlocks: [WrittenRule] = []
-    /// Each is a block that leaves out some hosts or websites, followed by the `ignore-previous-rules` rules for them.
-    var exceptedBlocks: [[WrittenRule]] = []
+    var exceptedBlocks: [ExceptedBlock] = []
     /// `@@` rules, for loads and for whole pages.
     var networkExceptions: [WrittenRule] = []
     var pageExceptions: [WrittenRule] = []
