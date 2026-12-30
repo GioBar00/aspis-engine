@@ -7,8 +7,8 @@ import Foundation
 
 /// Reads lists for uBlock Origin and Adblock Plus, and lists of names as in a hosts file.
 public struct FilterParser: Sendable {
-    /// How many lines one core takes at once.
-    private static let linesAtOnce = 2_048
+    /// How many lines one core takes at once. Procedural rules take long, and a list has them all in one place.
+    private static let linesAtOnce = 512
 
     public let environment: PreprocessorEnvironment
 

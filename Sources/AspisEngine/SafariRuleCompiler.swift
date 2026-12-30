@@ -31,6 +31,7 @@ public struct SafariRuleCompiler: Sendable {
         now: Date = .now
     ) -> CompilationOutput {
         // 1. What applies across all lists: `$badfilter`, and the exceptions from hiding rules
+        let slots = ContentBlockerSlot.allCases
         let badFilters = BadFilters(parsedLists)
         let hideExceptions = CosmeticFilteringExceptions(parsedLists, badFilters: badFilters)
         let exceptions = SafariPart.Exceptions(
@@ -40,16 +41,19 @@ public struct SafariRuleCompiler: Sendable {
         )
 
         // 2. Each rule by itself, on all cores
+        let blockedHosts = BlockedHosts.bySlot(parsedLists, badFilters: badFilters)
         let parts = parsedLists.flatMap { list in SafariPart.sources(of: list).map { (list.slot, $0) } }
-            .concurrentMap { slot, source in SafariPart(source, slot: slot, exceptions: exceptions) }
+            .concurrentMap { slot, source in SafariPart(source, slot: slot, exceptions: exceptions, blockedHosts: blockedHosts[slot]) }
 
         // 3. The parts put together, without repeats. The blockers do not depend on each other here.
-        let slots = ContentBlockerSlot.allCases
-        var blockers = slots.concurrentMap { slot in
-            SafariBlocker(slot, parts: parts.filter { $0.slot == slot }, maxSelectors: maxCosmeticSelectorsPerChunk, maxSelectorBytes: maxCosmeticChunkBytes)
+        let genericHosts = hideExceptions.genericHosts
+        let (merged, (shared, names)) = concurrently {
+            slots.concurrentMap { slot in
+                SafariBlocker(slot, parts: parts.filter { $0.slot == slot }, maxSelectors: maxCosmeticSelectorsPerChunk, maxSelectorBytes: maxCosmeticChunkBytes)
+            }
+        } _: {
+            (SafariBlocker.Shared(parts, sitesWithoutGenericHides: genericHosts), DNSNames(parts.lazy.flatMap(\.names)).resolved())
         }
-        let shared = SafariBlocker.Shared(parts, sitesWithoutGenericHides: hideExceptions.genericHosts)
-        let names = DNSNames(parts.lazy.flatMap(\.names)).resolved()
 
         // 4. What every blocker has is counted before the rest is spread
         let pauses = slots.reduce(into: [:]) { $0[$1] = SafariContentBlockerRule.pausing(on: paused[$1] ?? []).map { WrittenRule($0) } }
@@ -59,6 +63,7 @@ public struct SafariRuleCompiler: Sendable {
         // Always the same for the paused websites, or pausing one would move other blocks, and Safari would load more blockers again.
         ownLimit.bytes = min(maxBytesPerSlot - maxBytesPerSlot / 50, limit.bytes - (maxBytesPerSlot - limit.bytes))
         for rules in [shared.sitesWithoutGenericHides, shared.networkExceptions.elements, shared.pageExceptions.elements] { ownLimit.reserve(rules) }
+        var blockers = merged
         SafariBlocker.spreadBlocks(in: &blockers, limit: ownLimit, paused: paused)
 
         // 5. The finished files

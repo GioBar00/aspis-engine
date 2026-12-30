@@ -1,4 +1,4 @@
-revision 15
+revision 16
 
 # Which addresses a block is about
 > ||host.example^
@@ -18,13 +18,35 @@ ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image
 ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?address\\.example/ads\\.js([^a-zA-Z0-9_.%-].*)?$"}}
 ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"^https://start\\.example/pixel\\.gif$","url-filter-is-case-sensitive":true}}
 ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"/ad-banner/"}}
-ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?xn--mnchen-3ya\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?xn--mnchen-3ya\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?xn--mnchen-3ya\\.example[:/?#]"}}
 ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?1\\.2\\.3\\.4[:/?#]"}}
 ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?name\\..*([^a-zA-Z0-9_.%-].*)?$"}}
 ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?example\\.example/\\$cart/ad\\.js"}}
 dns blocks host.example
 dns blocks xn--mnchen-3ya.example
+
+# A host that is blocked whole needs no other block, also for hosts below it. Only the last five say something else
+> ||host.example^
+> ||ads.host.example^
+> 0.0.0.0 ads2.host.example
+> ||host.example^$third-party,script
+> ||ads.host.example/x.js$domain=a.example
+> ||ads.host.example
+> ||otherhost.example^
+> ||ads.host.example^$important
+> ||partly.example^$script
+> ||ads.partly.example^
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?host\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?ads\\.host\\.example"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?otherhost\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?partly\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?ads\\.partly\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?ads\\.host\\.example[:/?#]"}}
+dns blocks ads.host.example
+dns blocks ads.partly.example
+dns blocks ads2.host.example
+dns blocks host.example
+dns blocks otherhost.example
 
 # Hosts files
 > # comment
@@ -218,7 +240,6 @@ ads {"action":{"selector":".generic","type":"css-display-none"},"trigger":{"url-
 ads {"action":{"type":"block"},"trigger":{"if-domain":["*c.example"],"resource-type":["script"],"url-filter":".*"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*c.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/?#]"}}
 ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?kept\\.example[:/?#]"}}
-ads {"action":{"type":"block"},"trigger":{"if-domain":["*a.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?kept\\.example[:/?#]"}}
 dns blocks kept.example
 left out cancelledByBadFilter 3
 
@@ -390,7 +411,7 @@ ads {"action":{"selector":".valid, a:before, li:nth-child(2n + 1), li:nth-last-c
 globalProcedural {"baseSelector":"div","raw":"##div:has(> div:has(> .adsbygoogle))","steps":[{"arg":"","inner":[{"baseSelector":"> div:has(> .adsbygoogle)","steps":[]}],"op":"has"}]}
 globalProcedural {"baseSelector":"div","raw":"##div:has(::before)","steps":[{"arg":"","inner":[{"baseSelector":"::before","steps":[]}],"op":"has"}]}
 globalProcedural {"baseSelector":"div","raw":"##div:not(.a::before)","steps":[{"arg":"","inner":[{"baseSelector":".a::before","steps":[]}],"op":"not"}]}
-left out invalidSelector 9
+left out invalidSelector 10
 left out unsupportedExtendedSyntax 1
 
 # Selectors that need the extension
@@ -701,7 +722,7 @@ dns blocks phone.example
 > a. example##.ad
 > ..bad##.ad:has-text(x)
 > ..bad##+js(set, ads, false)
-left out unsupportedDomainConstraint 5
+left out unsupportedDomainConstraint 7
 
 # Left out: options that Aspis does not know or cannot follow
 > ||a.example^$strict3p
@@ -762,6 +783,7 @@ left out unsupportedRegex 28
 > a.example##:matches-path(/news)
 > a.example##:has-text(x)
 > a.example##li:has-text()
+> ##*:has-text(x)
 > a.example##li:has-text(x
 > a.example##li:upward(0)
 > a.example##li:upward(..)
@@ -782,7 +804,7 @@ left out unsupportedRegex 28
 > a.example##^script:upward(2)
 > a.example#$#log hello
 left out htmlFilter 3
-left out invalidSelector 2
+left out invalidSelector 19
 left out unsupportedExtendedSyntax 1
 
 # Left out: redirects, policies and skips that the extension cannot do as asked

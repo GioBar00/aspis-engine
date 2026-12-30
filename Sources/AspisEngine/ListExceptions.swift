@@ -6,6 +6,7 @@
 struct BadFilters {
     private var keys: Set<NetworkRule> = []
     private var patterns: Set<String> = []
+    private var lengths: Set<Int> = []
     /// Domains whose whole block is cancelled, which also takes them out of hosts lists.
     private(set) var domains: Set<String> = []
 
@@ -13,6 +14,7 @@ struct BadFilters {
         for rule in lists.lazy.flatMap(\.networkRules) where rule.isBadFilter {
             keys.insert(rule.badFilterKey)
             patterns.insert(rule.pattern.lowercased())
+            lengths.insert(rule.pattern.utf8.count)
             if !rule.isException, !rule.types.contains(.page), let domain = rule.unconditionalDomain {
                 domains.insert(domain)
             }
@@ -20,8 +22,8 @@ struct BadFilters {
     }
 
     func cancels(_ rule: NetworkRule) -> Bool {
-        // The key takes long to build, and few rules share their pattern with a `$badfilter` rule.
-        patterns.contains(rule.pattern.lowercased()) && keys.contains(rule.badFilterKey)
+        // The key and a text in lowercase take long to build, and few rules share their pattern with a `$badfilter` rule.
+        lengths.contains(rule.pattern.utf8.count) && patterns.contains(rule.pattern.lowercased()) && keys.contains(rule.badFilterKey)
     }
 }
 

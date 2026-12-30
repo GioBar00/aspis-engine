@@ -48,7 +48,9 @@ extension SafariPart {
         // Never widen scope when a malformed domain constraint was dropped.
         if rule.sites.widensInSafari { return skip(.unsupportedDomainConstraint) }
 
-        if let name = rule.unconditionalDomain { addName(name, of: rule) }
+        let name = rule.unconditionalDomain
+        if let name { addName(name, of: rule) }
+        if blockedHosts?.cover(rule, for: name) == true { return }
         compile(rule)
     }
 
@@ -224,7 +226,7 @@ extension SafariPart {
     }
 
     /// `||host^`, `||1.2.3.4^` or `||name.*^`: uBlock Origin blocks whole pages only with such a rule.
-    private static func isWholeHostPattern(_ pattern: String) -> Bool {
+    fileprivate static func isWholeHostPattern(_ pattern: String) -> Bool {
         pattern.withBytes { pattern in
             guard pattern.starts(with: "||") else { return false }
             var end = pattern.count
@@ -241,12 +243,21 @@ extension SafariPart {
                     guard last != .dot, last != .hyphen else { return false }
                     labels += 1
                 } else {
-                    guard byte.isLetter || byte.isDigit || (byte == .hyphen && last != .dot) else { return false }
+                    guard byte.isLetter || byte.isDigit || !byte.isASCII || (byte == .hyphen && last != .dot) else { return false }
                 }
                 last = byte
             }
             // A host has at least two labels (`ad-` or `localhost` are patterns, not hosts); an entity one or more.
             return labels >= (isEntity ? 1 : 2) && last != .dot && last != .hyphen
         }
+    }
+}
+
+extension NetworkRule {
+    /// The host that this rule blocks whole, whatever is loaded and on whatever website.
+    var blockedHost: String? {
+        guard !isException, !isBadFilter, !isImportant, !isCaseSensitive, !hasConflictingLoadType, types.isEmpty, SafariPart.isWholeHostPattern(pattern)
+        else { return nil }
+        return unconditionalDomain
     }
 }

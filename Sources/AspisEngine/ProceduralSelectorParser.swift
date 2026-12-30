@@ -29,14 +29,14 @@ struct ProceduralSelectorParser {
     /// They tell something about the whole page, so they can stand before the selector.
     private static let pageConditions: Set<String> = ["matches-path", "matches-media"]
 
-    private let chars: [Character]
+    private let bytes: [UInt8]
     private var position = 0
     private var depth = 0
 
     /// The selectors in a list, any of which has to match. Nil for what Aspis: Extra cannot do, and for what would hide the whole page.
     static func chains(of selector: String) -> [CompiledProceduralChain]? {
-        var parser = Self(chars: Array(selector.trimmingCharacters(in: .whitespacesAndNewlines)))
-        guard let chains = parser.readList(isNested: false), parser.position == parser.chars.count else { return nil }
+        var parser = Self(bytes: Array(selector.trimmingCharacters(in: .whitespacesAndNewlines).utf8))
+        guard let chains = parser.readList(isNested: false), parser.position == parser.bytes.count else { return nil }
         return chains
     }
 
@@ -54,45 +54,45 @@ struct ProceduralSelectorParser {
     /// Up to the end, or inside another selector up to the parenthesis that closes it.
     private mutating func readList(isNested: Bool) -> [CompiledProceduralChain]? {
         var parts: [[Token]] = [[]]
-        var css = ""
+        var css: [UInt8] = []
         func flush() {
-            if !css.isEmpty { parts[parts.count - 1].append(.css(css)) }
-            css = ""
+            if !css.isEmpty { parts[parts.count - 1].append(.css(String(decoding: css, as: UTF8.self))) }
+            css.removeAll()
         }
-        reading: while position < chars.count {
-            let character = chars[position]
-            switch character {
-            case ")":
+        reading: while position < bytes.count {
+            let byte = bytes[position]
+            switch byte {
+            case .closeParenthesis:
                 guard isNested else { return nil }
                 break reading
-            case ",":
+            case .comma:
                 flush()
                 parts.append([])
                 position += 1
-            case "\\":
-                guard position + 1 < chars.count else { return nil }
-                css += String(chars[position...position + 1])
+            case .backslash:
+                guard position + 1 < bytes.count else { return nil }
+                css += bytes[position...position + 1]
                 position += 2
-            case "\"", "'", "[", "(":
+            case .quote, .apostrophe, .openBracket, .openParenthesis:
                 guard let end = endOfBlock(at: position) else { return nil }
-                css += String(chars[position..<end])
+                css += bytes[position..<end]
                 position = end
-            case ":":
+            case .colon:
                 guard let name = operatorName(at: position + 1) else {
-                    css.append(character)
+                    css.append(byte)
                     position += 1
                     continue
                 }
-                position += name.count + 2
+                position += name.utf8.count + 2
                 switch readOperator(named: name) {
-                case .css(let native): css += native
+                case .css(let native): css += native.utf8
                 case .step(let step):
                     flush()
                     parts[parts.count - 1].append(.step(step))
                 case nil: return nil
                 }
             default:
-                css.append(character)
+                css.append(byte)
                 position += 1
             }
         }
@@ -103,9 +103,9 @@ struct ProceduralSelectorParser {
     /// `has-text` for `has-text(…`.
     private func operatorName(at start: Int) -> String? {
         var end = start
-        while end < chars.count, chars[end] == "-" || (chars[end].isASCII && chars[end].isLetter) { end += 1 }
-        guard end > start, end < chars.count, chars[end] == "(" else { return nil }
-        let name = String(chars[start..<end])
+        while end < bytes.count, bytes[end] == .hyphen || bytes[end].isLetter { end += 1 }
+        guard end > start, end < bytes.count, bytes[end] == .openParenthesis else { return nil }
+        let name = String(decoding: bytes[start..<end], as: UTF8.self)
         return Self.operators[name] == nil ? nil : name
     }
 
@@ -117,15 +117,15 @@ struct ProceduralSelectorParser {
             let start = position
             depth += 1
             defer { depth -= 1 }
-            guard depth <= SelectorNesting.limit, let inner = readList(isNested: true), position < chars.count else { return nil }
-            let native = ":\(op)(\(String(chars[start..<position])))"
+            guard depth <= SelectorNesting.limit, let inner = readList(isNested: true), position < bytes.count else { return nil }
+            let native = ":\(op)(\(String(decoding: bytes[start..<position], as: UTF8.self)))"
             position += 1
             if Self.isValid(native) { return .css(native) }
             guard !inner.contains(where: { chain in chain.steps.contains { Self.actions.contains($0.op) } }) else { return nil }
             return .step(CompiledProceduralStep(op: op, inner: inner))
         }
         guard let end = endOfArgument(from: position) else { return nil }
-        let argument = String(chars[position..<end]).trimmingCharacters(in: .whitespaces)
+        let argument = String(decoding: bytes[position..<end], as: UTF8.self).trimmingCharacters(in: .whitespaces)
         position = end + 1
         return Self.checked(op, name: name, argument: argument).map { .step(CompiledProceduralStep(op: op, arg: $0)) }
     }
@@ -133,19 +133,19 @@ struct ProceduralSelectorParser {
     /// The closing parenthesis of an argument that is a pattern, a text or a declaration. Within a pattern, no parenthesis counts.
     private func endOfArgument(from start: Int) -> Int? {
         var first = start
-        while first < chars.count, chars[first].isWhitespace { first += 1 }
-        if first < chars.count, chars[first] == "/", let end = endOfPattern(from: first) { return end }
+        while first < bytes.count, bytes[first].isSpace { first += 1 }
+        if first < bytes.count, bytes[first] == .slash, let end = endOfPattern(from: first) { return end }
 
         var depth = 1
         var index = first
-        while index < chars.count {
-            switch chars[index] {
-            case "\\": index += 1
+        while index < bytes.count {
+            switch bytes[index] {
+            case .backslash: index += 1
             // Only at the start: elsewhere it can be an apostrophe.
-            case "\"", "'":
+            case .quote, .apostrophe:
                 if index == first || depth > 1 { index = (endOfQuote(at: index) ?? index + 1) - 1 }
-            case "(": depth += 1
-            case ")":
+            case .openParenthesis: depth += 1
+            case .closeParenthesis:
                 depth -= 1
                 if depth == 0 { return index }
             default: break
@@ -159,15 +159,15 @@ struct ProceduralSelectorParser {
     private func endOfPattern(from start: Int) -> Int? {
         var index = start + 1
         var isInSet = false
-        while index < chars.count {
-            switch chars[index] {
-            case "\\": index += 1
-            case "[": isInSet = true
-            case "]": isInSet = false
-            case "/" where !isInSet:
+        while index < bytes.count {
+            switch bytes[index] {
+            case .backslash: index += 1
+            case .openBracket: isInSet = true
+            case .closeBracket: isInSet = false
+            case .slash where !isInSet:
                 var end = index + 1
-                while end < chars.count, chars[end].isLetter || chars[end].isWhitespace { end += 1 }
-                if end < chars.count, chars[end] == ")" { return end }
+                while end < bytes.count, bytes[end].isLetter || bytes[end].isSpace || !bytes[end].isASCII { end += 1 }
+                if end < bytes.count, bytes[end] == .closeParenthesis { return end }
             default: break
             }
             index += 1
@@ -177,15 +177,15 @@ struct ProceduralSelectorParser {
 
     /// Behind the quote, bracket or parenthesis that closes the one here.
     private func endOfBlock(at start: Int, depth: Int = 1) -> Int? {
-        guard chars[start] == "[" || chars[start] == "(" else { return endOfQuote(at: start) }
+        guard bytes[start] == .openBracket || bytes[start] == .openParenthesis else { return endOfQuote(at: start) }
         guard depth <= SelectorNesting.limit else { return nil }
-        let close: Character = chars[start] == "[" ? "]" : ")"
+        let close: UInt8 = bytes[start] == .openBracket ? .closeBracket : .closeParenthesis
         var index = start + 1
-        while index < chars.count {
-            switch chars[index] {
+        while index < bytes.count {
+            switch bytes[index] {
             case close: return index + 1
-            case "\\": index += 2
-            case "\"", "'", "[", "(":
+            case .backslash: index += 2
+            case .quote, .apostrophe, .openBracket, .openParenthesis:
                 guard let end = endOfBlock(at: index, depth: depth + 1) else { return nil }
                 index = end
             default: index += 1
@@ -196,9 +196,9 @@ struct ProceduralSelectorParser {
 
     private func endOfQuote(at start: Int) -> Int? {
         var index = start + 1
-        while index < chars.count {
-            if chars[index] == chars[start] { return index + 1 }
-            index += chars[index] == "\\" ? 2 : 1
+        while index < bytes.count {
+            if bytes[index] == bytes[start] { return index + 1 }
+            index += bytes[index] == .backslash ? 2 : 1
         }
         return nil
     }

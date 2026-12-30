@@ -6,13 +6,6 @@ import Foundation
 
 /// Rules about what is in a page: hiding, procedural and scriptlet rules.
 extension RuleParser {
-    /// What only blockers know. A selector with one of these is for Aspis: Extra.
-    private static let proceduralOperators: Set<String> = [
-        "has-text", "upward", "xpath", "matches-css", "matches-css-before", "matches-css-after", "matches-path", "matches-attr", "matches-prop",
-        "matches-media", "min-text-length", "watch-attr", "others", "nth-ancestor", "remove", "remove-attr", "remove-class", "style",
-        "-abp-contains", "-abp-has", "-abp-properties", "contains"
-    ]
-
     mutating func readHidingRule(_ line: Bytes, at separator: Separator.Hiding) {
         let body = line.extracting(line.trimmed(separator.range.upperBound..<line.count))
         let isException = separator.isException
@@ -29,13 +22,11 @@ extension RuleParser {
             let words = inner.scriptletArguments()
             // `#@#+js()` switches every scriptlet off.
             guard !words[0].isEmpty || (inner.isEmpty && isException) else { return list.skip(.invalidSelector) }
-            list.scriptletRules.append(ScriptletRule(name: words[0], arguments: Array(words.dropFirst()), isException: isException, sites: sites))
-            return
+            return add(ScriptletRule(name: words[0], arguments: Array(words.dropFirst()), isException: isException, sites: sites))
         }
         if body.first == .caret {
             guard let arguments = HTMLFilter.scriptletArguments(for: String(body.extracting(1..<body.count))) else { return list.skip(.htmlFilter) }
-            list.scriptletRules.append(ScriptletRule(name: "remove-html", arguments: arguments, isException: isException, sites: sites))
-            return
+            return add(ScriptletRule(name: "remove-html", arguments: arguments, isException: isException, sites: sites))
         }
 
         let converted = body.selectorWithBraces
@@ -44,27 +35,22 @@ extension RuleParser {
         // Someone's own rule may do it: they see what it hides.
         if !isException, list.listID != ParsedFilterList.ownRulesID, CSSSelectorValidator.isPositionInBody(selector) { return list.skip(.positionOnly) }
 
-        let rule = CosmeticRule(selector: selector, isException: isException, sites: sites)
         if CSSSelectorValidator.isValidWebKitSelector(selector) {
             // `#?#` says that WebKit might not understand the rule. If it does, Safari itself can hide the element.
-            list.cosmeticRules.append(rule)
-        } else if converted != nil || separator.kind == .procedural || Self.hasProceduralOperator(selector) || ProceduralSelectorParser.chains(of: selector) != nil {
-            list.proceduralRules.append(rule)
+            list.cosmeticRules.append(CosmeticRule(selector: selector, isException: isException, sites: sites))
+        } else if let chains = ProceduralSelectorParser.chains(of: selector) {
+            if sites.widensInExtension { return list.skip(.unsupportedDomainConstraint) }
+            // On every website it would look at each element of the page.
+            let isAboutAll = chains.contains { $0.baseSelector.isEmpty || $0.baseSelector == "*" }
+            if isAboutAll, !isException, sites.included.isEmpty { return list.skip(.invalidSelector) }
+            list.proceduralRules.append(ProceduralRule(selector: selector, chains: chains, isException: isException, sites: sites))
         } else {
             list.skip(.invalidSelector)
         }
     }
 
-    private static func hasProceduralOperator(_ selector: String) -> Bool {
-        selector.withBytes { bytes in
-            var colon = bytes.firstIndex(of: .colon)
-            while let start = colon.map({ $0 + 1 }) {
-                let end = bytes.firstIndex(from: start) { !$0.isLowercaseLetter && $0 != .hyphen } ?? bytes.count
-                if bytes.has("(", at: end), proceduralOperators.contains(String(bytes.extracting(start..<end))) { return true }
-                colon = bytes.firstIndex(of: .colon, from: start)
-            }
-            return false
-        }
+    private mutating func add(_ rule: ScriptletRule) {
+        if rule.sites.widensInExtension { list.skip(.unsupportedDomainConstraint) } else { list.scriptletRules.append(rule) }
     }
 
     /// Lists for AdGuard often hide with a style. Then the selector alone is enough, and Safari itself can do it.
