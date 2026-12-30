@@ -22,7 +22,7 @@ extension String {
 }
 
 extension UInt8 {
-    static let space = UInt8(ascii: " "), lineFeed = UInt8(ascii: "\n"), carriageReturn = UInt8(ascii: "\r")
+    static let space = UInt8(ascii: " "), tab = UInt8(ascii: "\t"), lineFeed = UInt8(ascii: "\n"), carriageReturn = UInt8(ascii: "\r")
     static let hash = UInt8(ascii: "#"), at = UInt8(ascii: "@"), dollar = UInt8(ascii: "$")
     static let questionMark = UInt8(ascii: "?"), exclamationMark = UInt8(ascii: "!"), ampersand = UInt8(ascii: "&"), equals = UInt8(ascii: "=")
     static let slash = UInt8(ascii: "/"), backslash = UInt8(ascii: "\\"), bar = UInt8(ascii: "|"), caret = UInt8(ascii: "^")
