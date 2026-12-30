@@ -1,4 +1,4 @@
-revision 20
+revision 21
 
 # Which addresses a block is about
 > ||host.example^
@@ -935,3 +935,24 @@ privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["
 custom {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"^[^:]+://+([^/]+\\.)?shop\\.example[:/]"}}
 custom {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?cdn\\.shop\\.example/ok\\.js"}}
 custom {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"/ok\\.js"}}
+
+# A block that the security blocker has too stands only there, but someone's own stays in theirs
+> ! list: easylist
+> ||both.example^
+> ||both.example^$script,domain=a.example
+> ||ads.example^
+> @@||both.example/ok.js
+> ! list: privacy-list
+> ||both.example^
+> ! list: ublock-badware
+> ||both.example^
+> ! list: user-custom-rules
+> ||both.example^
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?ads\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?both\\.example/ok\\.js"}}
+security {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?both\\.example[:/]"}}
+security {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?both\\.example/ok\\.js"}}
+custom {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?both\\.example[:/]"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?both\\.example/ok\\.js"}}
+dns blocks ads.example
+dns blocks both.example
