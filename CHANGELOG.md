@@ -15,6 +15,8 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0.0 every ne
 - What someone hides themselves on a website stays hidden, whatever the lists except there. Their own rules are the last to be lost when all blockers are full.
 - The custom blocker only has the exceptions that its blocks need: 859 instead of 4,538 rules with 12 usual lists. Safari makes it in a third of the time, which it
   has to do for each part someone hides. `SafariRuleCompiler.endOfCustomBlocker(for:)` is what changes then, so an app needs no list for it.
+- A block that the security blocker has too no longer stands in the ones for ads, privacy and annoyances. With 12 usual lists that is 31,000 rules fewer, and the
+  blocker for ads has 3 MB of room instead of none. While Safari's switch for the security blocker is off, these blocks are missing.
 - One more rule in a full blocker mostly changes only that one, and no longer those that take its last blocks.
 - The report names each procedural selector that is left out, and procedural and scriptlet rules whose only websites cannot be read.
 - `##svg|a` and `:lang("en)` are left out. Safari does not know such selectors, and would drop others with them.

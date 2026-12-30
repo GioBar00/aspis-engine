@@ -48,6 +48,10 @@ struct SafariBlocker: Sendable {
     /// Safari loads this blocker again for each part someone hides, so it only carries the exceptions it needs.
     static let lightSlot = ContentBlockerSlot.custom
 
+    /// Keeps the only copy of a block that others have too. Its lists are the ones that name whole hosts, which lists against ads and
+    /// trackers name as well.
+    static let keeperSlot = ContentBlockerSlot.security
+
     let slot: ContentBlockerSlot
     /// Blocks that leave out some hosts or sites, each followed by its `ignore-previous-rules` rules. They come before all other blocks, so
     /// the exceptions cannot lift those. The ones for pages and frames also come before the generic hides, or a left-out page would lose these.
@@ -108,6 +112,17 @@ struct SafariBlocker: Sendable {
     }
 
     // MARK: - Spreading
+
+    /// Takes the blocks out of the others that `keeperSlot` has too. One is enough, because all blockers carry the same exceptions. Someone's
+    /// own rules stay where they are, and so does a block that would be missing on a website where only the keeper is paused.
+    static func removeCopies(in blockers: inout [SafariBlocker], paused: [ContentBlockerSlot: [String]]) {
+        guard let keeper = blockers.first(where: { $0.slot == keeperSlot }), !keeper.blocks.isEmpty else { return }
+        let kept = Set(keeper.blocks), websites = Set(paused[keeperSlot] ?? [])
+        for index in blockers.indices where ![keeperSlot, lightSlot].contains(blockers[index].slot) {
+            guard websites.isSubset(of: paused[blockers[index].slot] ?? []) else { continue }
+            blockers[index].blocks.removeAll(where: kept.contains)
+        }
+    }
 
     /// A full blocker hands its last blocks to those with room, so the limit is the five blockers together. A block means the same in
     /// each of them, because they carry the exceptions of every list.

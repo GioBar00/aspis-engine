@@ -79,6 +79,7 @@ public struct SafariRuleCompiler: Sendable {
             shared.sitesWithoutGenericHides, shared.networkExceptions.elements.map(\.rule), shared.pageExceptions.elements, shared.ownPageExceptions.elements
         ] { ownLimit.reserve(rules) }
         var blockers = merged
+        SafariBlocker.removeCopies(in: &blockers, paused: paused)
         SafariBlocker.spreadBlocks(in: &blockers, limit: ownLimit, paused: paused)
 
         // 5. The finished files
