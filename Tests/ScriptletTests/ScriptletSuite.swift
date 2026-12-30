@@ -3,8 +3,8 @@
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 
 #if os(macOS)
-@testable import AspisCore
 @testable import AspisEngine
+import AspisWebKitTesting
 import Foundation
 import JavaScriptCore
 import Testing
@@ -108,7 +108,7 @@ extension ScriptletSuite {
 
 /// What `scripts/build-page-scriptlets.sh` makes.
 enum ScriptletBuild {
-    static let repository = WebExtensionServiceWorkerTests.resourcesURL.deletingLastPathComponent()
+    static let repository = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     static let groups = repository.appending(path: "Scriptlets/groups")
 
     static func source(of group: ScriptletGroup?) throws -> String { try source(ofGroup: group?.name ?? "") }

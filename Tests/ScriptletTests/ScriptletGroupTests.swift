@@ -3,8 +3,8 @@
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 
 #if os(macOS)
-@testable import AspisCore
 @testable import AspisEngine
+import AspisPageScriptlets
 import Foundation
 import JavaScriptCore
 import Testing
@@ -29,9 +29,9 @@ struct ScriptletGroupTests: ScriptletSuite {
         #expect(inJavaScript == inSwift)
     }
 
-    @Test("The file the extension runs is made from the current groups")
+    @Test("The finished file is made from the current groups")
     func builtFileIsCurrent() throws {
-        let shipped = try String(contentsOf: WebExtensionServiceWorkerTests.resourcesURL.appending(path: "page-scriptlets.js"), encoding: .utf8)
+        let shipped = try String(decoding: PageScriptlets.source(), as: UTF8.self)
         #expect(try shipped == ScriptletBuild.source(of: nil), "Run scripts/build-page-scriptlets.sh")
     }
 

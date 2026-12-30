@@ -4,7 +4,7 @@
 # Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 # Puts the scriptlets together: `Scriptlets/page-scriptlets.js` with `shared` and `groups` in the places marked in it.
 #
-#   scripts/build-page-scriptlets.sh                  write WebExtension/page-scriptlets.js
+#   scripts/build-page-scriptlets.sh                  write Sources/AspisPageScriptlets/page-scriptlets.js
 #   scripts/build-page-scriptlets.sh --print [GROUP]  print it instead, with all groups or only one
 #
 # Each group is in a block of its own, so two groups can use the same name for a function and none can use another's.
@@ -55,5 +55,5 @@ build() { expand "${1:-}" < page-scriptlets.js; }
 if [ "${1:-}" = --print ]; then
   build "${2:-}"
 else
-  build > ../WebExtension/page-scriptlets.js
+  build > ../Sources/AspisPageScriptlets/page-scriptlets.js
 fi

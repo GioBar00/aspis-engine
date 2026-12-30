@@ -35,7 +35,7 @@ public struct ClickRule: Codable, Equatable, Sendable, Hashable {
 
 extension ClickRule {
     /// Nil if the extension could not do all that the arguments ask for.
-    init?(arguments: [String]) {
+    public init?(arguments: [String]) {
         func argument(_ index: Int) -> String { arguments.indices.contains(index) ? arguments[index] : "" }
         let parts = Self.splitAtCommas(argument(0))
         let steps = parts.compactMap(Step.init)

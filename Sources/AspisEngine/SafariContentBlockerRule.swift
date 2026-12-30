@@ -30,6 +30,21 @@ public struct SafariContentBlockerRule: Codable, Equatable, Sendable, Hashable {
             case loadType = "load-type"
             case loadContext = "load-context"
         }
+
+        public init(
+            urlFilter: String, urlFilterIsCaseSensitive: Bool? = nil, ifDomain: [String]? = nil, unlessDomain: [String]? = nil,
+            ifTopURL: [String]? = nil, unlessTopURL: [String]? = nil, resourceType: [String]? = nil, loadType: [String]? = nil, loadContext: [String]? = nil
+        ) {
+            self.urlFilter = urlFilter
+            self.urlFilterIsCaseSensitive = urlFilterIsCaseSensitive
+            self.ifDomain = ifDomain
+            self.unlessDomain = unlessDomain
+            self.ifTopURL = ifTopURL
+            self.unlessTopURL = unlessTopURL
+            self.resourceType = resourceType
+            self.loadType = loadType
+            self.loadContext = loadContext
+        }
     }
 
     public struct Action: Codable, Equatable, Sendable, Hashable {
@@ -41,10 +56,20 @@ public struct SafariContentBlockerRule: Codable, Equatable, Sendable, Hashable {
 
         public let type: ActionType
         public var selector: String?
+
+        public init(type: ActionType, selector: String? = nil) {
+            self.type = type
+            self.selector = selector
+        }
     }
 
     public let trigger: Trigger
     public let action: Action
+
+    public init(trigger: Trigger, action: Action) {
+        self.trigger = trigger
+        self.action = action
+    }
 
     /// Stands in a blocker without rules, because Safari rejects an empty list. It matches nothing.
     public static let inertSentinel = SafariContentBlockerRule(

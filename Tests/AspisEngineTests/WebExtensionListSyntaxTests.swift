@@ -286,25 +286,4 @@ struct WebExtensionListSyntaxTests {
         #expect(!shard.contains("__listCodeRan"))
         #expect(try ScriptletSnapshot.decode(indexJSON: try snapshot.indexJSON()).lists.first?.version == hostile)
     }
-
-    @Test("The committed shard files match the committed index and the current scriptlet runtime")
-    func committedShardsAreCurrent() throws {
-        let resources = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("WebExtension", isDirectory: true)
-        let snapshotDir = resources.appendingPathComponent("snapshot", isDirectory: true)
-        let snapshot = try ScriptletSnapshot.decode(indexJSON: Data(contentsOf: snapshotDir.appendingPathComponent("index.json")))
-        #expect(snapshot.keys.count > 10_000)
-        #expect(snapshot.keys["www.youtube.com"] != nil)
-        for shard in 0..<snapshot.shardCount {
-            let committed = try String(
-                contentsOf: snapshotDir.appendingPathComponent(ScriptletSnapshot.shardFileName(shard)), encoding: .utf8
-            )
-            #expect(
-                committed == (try snapshot.renderShard(shard)),
-                "Shard \(shard) is stale: run scripts/refresh-scriptlet-snapshot.sh --render-only"
-            )
-        }
-    }
 }

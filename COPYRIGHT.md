@@ -1,22 +1,20 @@
 # Copyright and licence
 
-Aspis: an ad and tracker blocker for Safari.
+AspisEngine: the filter engine of Aspis, an ad and tracker blocker for Safari.
 Copyright © 2026 Giovanni Barbiero
 
-The code of Aspis is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+The engine is a part of Aspis, and its code is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
 as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
 Aspis is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
 of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
 The full text is in [LICENSE](LICENSE). Some parts come from other projects, which keep their own copyright:
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Because of them, all of Aspis's code has to be under the GPL.
-
-**The icons and the artwork are not under the GPL.** [ARTWORK.md](ARTWORK.md) lists the files and says what you may do with them.
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Because of them, all of this code has to be under the GPL.
 
 ## Additional terms
 
-These terms supplement the licence under its section 7. They apply to every file of this repository that is under the GPL, but
+These terms supplement the licence under its section 7. They apply to every file of this repository, but
 only to material by Giovanni Barbiero or contributed to Aspis, not to the parts taken from other projects.
 
 1. **Credit the original (section 7(b)).** If you convey Aspis, a modified version, or a work that contains parts of it,
@@ -44,10 +42,8 @@ This summary is not part of the terms.
 
 - You may use, study, change and share the code of Aspis. Using it yourself asks nothing of you.
 - If you give a version of it to others, give them its source code under the same licence, and credit the original.
-- Use your own name, icon and artwork for your version. Ours may not be in anything that is sold: see [ARTWORK.md](ARTWORK.md).
+- Use your own name and icon for your app.
 - **Do not sell it in an app store.** In our reading, and in that of the Free Software Foundation, the GPL alone does not allow such
   stores. Our permission is only for apps that make no money there.
 - **Please do not sell it anywhere else either.** The GPL allows a price, and we cannot take that back. But whoever pays gets the source
   too, and may pass both on for free.
-- Some filter lists and services that Aspis uses forbid any use that makes money: see
-  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
