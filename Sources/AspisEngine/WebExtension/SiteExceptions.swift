@@ -18,11 +18,11 @@ struct SiteKey {
             entities = []
             scopes = [name]
         } else if name.hasSuffix(".*") {
-            entities = WebExtensionRuleBundle.domainSuffixes(of: name).dropLast()
+            entities = DomainNormalizer.suffixes(of: name).dropLast()
             scopes = entities
         } else {
             entities = EntityDomain.keys(ofHost: name)
-            scopes = entities + WebExtensionRuleBundle.domainSuffixes(of: name)
+            scopes = entities + DomainNormalizer.suffixes(of: name)
         }
     }
 }

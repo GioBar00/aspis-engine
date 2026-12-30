@@ -12,6 +12,8 @@ swift test
 
 ## What to know about the code
 
+[How it is built](README.md#how-it-is-built) shows the folders and how they depend on each other.
+
 - **It loads, stores and shows nothing**, and knows no settings. Whoever uses it hands over text and gets rules.
 - **Never run code from a filter list.** Lists choose a scriptlet by name and give it values.
 - **A list may be broken or hostile.** Whatever the text, the engine must not crash or stand still, and must not make a rule that reaches further than its author meant. Leave a rule out if in doubt, and give the reason in the report.
@@ -21,7 +23,7 @@ swift test
   where the test allows no output. Write a test only for a problem that would reach someone and that neither the compiler nor another test would show.
 - Say in `CHANGELOG.md` in a line what changes for whoever uses the engine.
 
-**A new scriptlet** goes into the group that does this kind of work: an entry in its Swift file (`Sources/AspisEngine/Scriptlets/ScriptletGroup+….swift`), a function in the
+**A new scriptlet** goes into the group that does this kind of work: an entry in its Swift file (`Sources/AspisEngine/Scriptlets/Groups/ScriptletGroup+….swift`), a function in the
 JavaScript file with the same name (`Scriptlets/groups`), and tests in its suite, which runs with that group alone. Then run `scripts/build-page-scriptlets.sh`. Helpers two
 groups need go into `Scriptlets/shared`. Follow uBlock Origin's behaviour, but write it from the documentation, not from its code. Refuse arguments you do not support: a rule
 that silently does less can break a page.

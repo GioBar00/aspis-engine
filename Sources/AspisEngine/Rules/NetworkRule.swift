@@ -2,15 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 
-@_exported import AspisRuleSlots
-import Foundation
-
-/// The kind of frame a content blocker's rule is about.
-enum LoadContext: String {
-    case topFrame = "top-frame"
-    case childFrame = "child-frame"
-}
-
 /// A rule about addresses: a block, an exception (`@@`), or one that cancels another (`$badfilter`).
 public struct NetworkRule: Hashable, Sendable {
     public var pattern: String
@@ -92,65 +83,4 @@ struct CosmeticFilteringException {
     var generic = false
     /// Rules for named sites (`example.com##.ad`).
     var specific = false
-}
-
-/// A rule about parts of a page: `##selector`, or `#@#selector` for an exception.
-public struct CosmeticRule: Hashable, Sendable {
-    public let selector: String
-    public let isException: Bool
-    public let sites: SiteList
-}
-
-/// A rule about parts of a page that only Aspis: Extra can find, such as `##.post:has-text(Ad)`.
-public struct ProceduralRule: Hashable, Sendable {
-    public let selector: String
-    /// What the selector says, for each of its alternatives.
-    let chains: [CompiledProceduralChain]
-    public let isException: Bool
-    public let sites: SiteList
-}
-
-/// A rule that runs a scriptlet: `domain##+js(name, arg1, arg2)`.
-public struct ScriptletRule: Hashable, Sendable {
-    public let name: String
-    public let arguments: [String]
-    public let isException: Bool
-    public let sites: SiteList
-}
-
-/// Why a rule is not in Safari's content blockers.
-public enum SkipReason: String, Codable, Sendable, Hashable {
-    case htmlFilter
-    case unsupportedModifier
-    case unsupportedRegex
-    case nonASCIIDomainOrPattern
-    case invalidSelector
-    /// Hides whatever happens to be at one place of the page.
-    case positionOnly
-    case mixedDomainConstraints
-    case unsupportedDomainConstraint
-    case unsupportedExtendedSyntax
-    case emptyPattern
-    case cancelledByBadFilter
-    case slotRuleLimitExceeded
-}
-
-/// The rules of one list, each as its kind.
-public struct ParsedFilterList: Sendable {
-    /// The `listID` of the rules someone wrote in Aspis.
-    public static let ownRulesID = "user-custom-rules"
-
-    public let listID: String
-    public let slot: ContentBlockerSlot
-    public internal(set) var networkRules: [NetworkRule] = []
-    /// Those that Safari itself can apply.
-    public internal(set) var cosmeticRules: [CosmeticRule] = []
-    public internal(set) var proceduralRules: [ProceduralRule] = []
-    public internal(set) var scriptletRules: [ScriptletRule] = []
-    /// Names from a hosts file or a list of names. Each is a block for Safari and a name for the DNS Shield.
-    public internal(set) var hosts: [String] = []
-    /// How many rules were left out, and why.
-    public internal(set) var skipped: [SkipReason: Int] = [:]
-
-    mutating func skip(_ reason: SkipReason) { skipped[reason, default: 0] += 1 }
 }

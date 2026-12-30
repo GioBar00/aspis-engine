@@ -128,9 +128,9 @@ public struct ScriptletSnapshot: Equatable, Sendable {
 
         var perKey = sharedInvocations(of: bundles)
         for bundles in optional {
-            let parents = Set(perKey.keys.flatMap(WebExtensionRuleBundle.domainSuffixes))
+            let parents = Set(perKey.keys.flatMap(DomainNormalizer.suffixes))
             let new = sharedInvocations(of: bundles).filter { key, _ in
-                !parents.contains(key) && WebExtensionRuleBundle.domainSuffixes(of: key).allSatisfy { perKey[$0] == nil }
+                !parents.contains(key) && DomainNormalizer.suffixes(of: key).allSatisfy { perKey[$0] == nil }
             }
             perKey.merge(new) { own, _ in own }
         }
@@ -146,7 +146,7 @@ public struct ScriptletSnapshot: Equatable, Sendable {
             return current
         }
         for key in sortedKeys {
-            for suffix in WebExtensionRuleBundle.domainSuffixes(of: key).dropFirst() where perKey[suffix] != nil {
+            for suffix in DomainNormalizer.suffixes(of: key).dropFirst() where perKey[suffix] != nil {
                 let a = root(key), b = root(suffix)
                 guard a != b else { continue }
                 // The group is named after its shortest key, so names stay stable as keys come and go.
