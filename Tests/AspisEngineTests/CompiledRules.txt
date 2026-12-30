@@ -693,14 +693,15 @@ dns blocks ublock.example
 ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?phone\\.example[:/?#]"}}
 dns blocks phone.example
 
-# Left out: rules whose only websites cannot be read, or they would hold on all
+# Left out: rules whose only websites cannot be read (one has a no-break space in it), or they would hold on all
 > ||a.example^$domain=..bad
 > ||a.example^$script,domain=a b.example
 > *$script,domain=site.example>>
 > ..bad##.ad
+> a. example##.ad
 > ..bad##.ad:has-text(x)
 > ..bad##+js(set, ads, false)
-left out unsupportedDomainConstraint 4
+left out unsupportedDomainConstraint 5
 
 # Left out: options that Aspis does not know or cannot follow
 > ||a.example^$strict3p

@@ -199,8 +199,9 @@ public enum DomainNormalizer {
     /// Encodes a single lowercased non-ASCII DNS label into an RFC 3492 ACE label (`xn--...`).
     /// Returns `nil` if the label is empty, contains invalid control characters, or exceeds 63 ASCII bytes.
     public static func punycodeEncodeLabel(_ label: String) -> String? {
+        // A no-break space is not ASCII either, but no part of a name.
+        guard !label.isEmpty, !label.unicodeScalars.contains(where: \.properties.isWhitespace) else { return nil }
         let scalars = label.unicodeScalars.map(\.value)
-        guard !scalars.isEmpty else { return nil }
 
         let base = 36
         let tmin = 1
