@@ -29,6 +29,12 @@ public enum DomainNormalizer {
         return withoutWWW.contains(".") ? withoutWWW : domain
     }
 
+    /// The name and those it is below, as the web extension looks them up (`domainSuffixes` in `background/state.js`).
+    static func suffixes(of name: String) -> [String] {
+        let parts = name.split(separator: ".")
+        return parts.indices.map { parts[$0...].joined(separator: ".") }
+    }
+
     /// The name of a server as someone typed it, for the DNS Shield. A `*` stands for any characters, but not in the last two parts,
     /// where it would mean half the internet. A name includes those below it, so `*.example.com` is `example.com`.
     public static func serverName(from text: String) -> String? {

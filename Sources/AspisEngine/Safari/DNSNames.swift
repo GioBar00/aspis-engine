@@ -53,7 +53,7 @@ struct DNSNames {
         var unblocked: Set<String> = []
         var allowed: Set<String> = []
         for name in partlyAllowed {
-            let blockers = WebExtensionRuleBundle.domainSuffixes(of: name).filter(blocked.contains)
+            let blockers = DomainNormalizer.suffixes(of: name).filter(blocked.contains)
             guard !blockers.isEmpty, !blockers.contains(where: { deliberate.contains($0) || important.contains($0) }) else { continue }
             if blockers.contains(name) { unblocked.insert(name) }
             if blockers.contains(where: { $0 != name }) { allowed.insert(name) }

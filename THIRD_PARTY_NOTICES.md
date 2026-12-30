@@ -6,7 +6,7 @@ Whoever ships the engine or its JavaScript has to pass these notices on.
 ## uBlock Origin
 
 The files in `Scriptlets`, and `Sources/AspisPageScriptlets/page-scriptlets.js`, which is made from them, contain functions ported from uBlock Origin's scriptlets,
-changed for Aspis in 2026. The list of safe cookie values there and in `Sources/AspisEngine/Scriptlets/ScriptletGroup+Storage.swift` is uBlock Origin's too. The
+changed for Aspis in 2026. The list of safe cookie values there and in `Sources/AspisEngine/Scriptlets/Groups/ScriptletGroup+Storage.swift` is uBlock Origin's too. The
 names, arguments and behaviour of all scriptlets follow uBlock Origin's, so that its lists work.
 Copyright © 2019-present Raymond Hill and contributors. GPL-3.0-or-later. Source: <https://github.com/gorhill/uBlock>
 

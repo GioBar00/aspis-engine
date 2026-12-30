@@ -13,25 +13,6 @@ public struct CompiledScriptletInvocation: Codable, Equatable, Sendable, Hashabl
     public var excludedDomains: [String]?
 }
 
-public struct CompiledProceduralStep: Codable, Equatable, Sendable, Hashable {
-    public let op: String
-    public let arg: String
-    /// For `has` and `not`: selectors with steps of their own, which begin at the element. Any of them has to match.
-    public let inner: [CompiledProceduralChain]?
-
-    init(op: String, arg: String = "", inner: [CompiledProceduralChain]? = nil) {
-        self.op = op
-        self.arg = arg
-        self.inner = inner
-    }
-}
-
-/// What to look for in the page, and the steps that follow. Inside a step, an empty selector stands for the element itself.
-public struct CompiledProceduralChain: Codable, Equatable, Sendable, Hashable {
-    public let baseSelector: String
-    public let steps: [CompiledProceduralStep]
-}
-
 public struct CompiledProceduralRule: Codable, Equatable, Sendable, Hashable {
     /// The rule without its websites, for the log. A list names up to 800 of them in one rule, and it is stored for each.
     public let raw: String
@@ -124,12 +105,6 @@ public struct WebExtensionRuleBundle: Codable, Equatable, Sendable {
     public let unsupportedScriptletCount: Int
     public private(set) var activeProceduralCount: Int
     public let dnrRuleCount: Int
-
-    /// The host and its parent domains, as the extension looks them up (`domainSuffixes` in `background/state.js`).
-    static func domainSuffixes(of host: String) -> [String] {
-        let parts = host.split(separator: ".")
-        return parts.indices.map { parts[$0...].joined(separator: ".") }
-    }
 
     /// The bundle after the paused websites changed. Reading the lists again would take more memory than iOS gives the extension.
     public func patchingAllowlist(
