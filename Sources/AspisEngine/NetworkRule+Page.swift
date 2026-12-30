@@ -8,18 +8,18 @@ import Foundation
 extension NetworkRule {
     /// The rule as scriptlet rules. Empty for every other one.
     var scriptletRules: [ScriptletRule] {
-        advancedModifiers.isEmpty ? [] : RedirectRule.scriptletRules(for: self) + ContentPolicyRule.scriptletRules(for: self)
+        modifiers.isEmpty ? [] : RedirectRule.scriptletRules(for: self) + ContentPolicyRule.scriptletRules(for: self)
     }
 
     /// The sites a rule names. A rule without any, for a file or a page of the site itself, is about the host in its pattern.
-    var sites: DomainConstraints? {
-        if !includeKeys.isEmpty { return domains }
-        guard !isException, !hasUnsupportedIncludeDomains, loadType != .thirdParty else { return nil }
-        var sites = domains
+    var namedSites: SiteList? {
+        if !sites.includedKeys.isEmpty { return sites }
+        guard !isException, sites.included.isEmpty, loadType != .thirdParty else { return nil }
+        var sites = sites
         if let host = WebKitRegexTranslator.anchoredHost(of: pattern) {
-            sites.include = [host.hasPrefix("www.") ? String(host.dropFirst(4)) : host]
+            sites.included = [.domain(host.hasPrefix("www.") ? String(host.dropFirst(4)) : host)]
         } else if let entity = entityInPattern {
-            sites.entities.include = [entity]
+            sites.included = [.entity(entity)]
         } else {
             return nil
         }
@@ -39,7 +39,7 @@ extension NetworkRule {
 
     /// The addresses as a regular expression for JavaScript, such as `/ads/i`. `*` for all of them, nil if there is none.
     var expressionForJavaScript: String? {
-        let flags = matchCase ? "" : "i"
+        let flags = isCaseSensitive ? "" : "i"
         if isRegex { return pattern + flags }
         guard case .regexes(let expressions) = WebKitRegexTranslator.translate(pattern: pattern, isRegex: false), expressions.count == 1
         else { return nil }

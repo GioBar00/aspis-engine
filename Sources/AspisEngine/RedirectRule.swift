@@ -86,11 +86,11 @@ enum RedirectRule {
     /// The rule as scriptlet rules, one for each kind of file. An exception switches off every stand-in on its sites. Empty for any other
     /// rule, and for what Aspis cannot do.
     static func scriptletRules(for rule: NetworkRule) -> [ScriptletRule] {
-        guard !rule.advancedModifiers.isEmpty, !rule.isBadFilter, let redirect = redirect(of: rule), let sites = rule.sites else { return [] }
+        guard !rule.isBadFilter, let redirect = redirect(of: rule), let sites = rule.namedSites else { return [] }
         if rule.isException {
-            return [ScriptletRule(raw: rule.raw, name: "stand-in", arguments: [], isException: true, domains: sites)]
+            return [ScriptletRule(name: "stand-in", arguments: [], isException: true, sites: sites)]
         }
-        guard rule.advancedModifiers.count == 1, !rule.hasConflictingLoadType, let file = File(name: redirect.file), let pattern = rule.expressionForJavaScript
+        guard rule.modifiers.count == 1, !rule.hasConflictingLoadType, let file = File(name: redirect.file), let pattern = rule.expressionForJavaScript
         else { return [] }
         // The page's side does not know which sites belong together. That matters only where nothing else has blocked the file, and a host
         // in the pattern says enough.
@@ -98,44 +98,40 @@ enum RedirectRule {
         return kinds(of: rule, for: file, named: redirect.file).map { kind in
             // Few lists block a video, so the page never asks for one that the rule itself is to block.
             let content = kind == .media && redirect.blocks && isExact ? "always" : file.content
-            return ScriptletRule(raw: rule.raw, name: "stand-in", arguments: [kind.rawValue, pattern] + (content.map { [$0] } ?? []), isException: false, domains: sites)
+            return ScriptletRule(name: "stand-in", arguments: [kind.rawValue, pattern] + (content.map { [$0] } ?? []), isException: false, sites: sites)
         }
     }
 
     /// The rule as a block, if it puts an empty page into a frame: a frame that Safari blocks is empty as well. Nil for any other rule.
     static func frameBlock(for rule: NetworkRule) -> NetworkRule? {
-        guard !rule.isException, rule.advancedModifiers.count == 1, rule.isSubdocumentRule, !rule.isDocumentRule, rule.resourceTypes.isEmpty,
+        guard !rule.isException, rule.modifiers.count == 1, rule.types == .frame,
               let redirect = redirect(of: rule), redirect.blocks, ["noopframe", "noop.html", "blank-html"].contains(redirect.file)
         else { return nil }
         var block = rule
-        block.advancedModifiers = []
+        block.modifiers = []
         return block
     }
 
     /// The name of the file, without the priority after it (`noopjs:10`), and whether the rule also blocks. The name is empty for an
     /// exception to all of them.
     private static func redirect(of rule: NetworkRule) -> (file: String, blocks: Bool)? {
-        for modifier in rule.advancedModifiers {
-            let parts = modifier.split(separator: "=", maxSplits: 1)
-            guard let name = parts.first?.lowercased(), name == "redirect" || name == "redirect-rule" else { continue }
-            if parts.count == 2 { return parts[1].split(separator: ":").first.map { (String($0), name == "redirect") } }
-            return rule.isException ? ("", false) : nil
-        }
-        return nil
+        guard let modifier = rule.modifiers.first(where: { $0.kind == .redirect || $0.kind == .redirectRule }) else { return nil }
+        guard modifier.value?.isEmpty == false else { return rule.isException ? ("", false) : nil }
+        return modifier.words(separator: ":").first.map { ($0, modifier.kind == .redirect) }
     }
 
     private static func kinds(of rule: NetworkRule, for file: File, named name: String) -> [Kind] {
         // Without a type, the file tells it.
-        if rule.resourceTypes.isEmpty {
-            guard rule.excludedResourceTypes.isEmpty, !rule.isSubdocumentRule, !rule.isDocumentRule else { return [] }
+        if rule.types.isEmpty {
+            guard rule.excludedTypes.isSubset(of: .documents) else { return [] }
             return ["nooptext", "noop.txt"].contains(name) ? [.request] : Array(file.kinds.prefix(1))
         }
         return file.kinds.filter {
             switch $0 {
-            case .script: rule.resourceTypes.contains(.script)
-            case .image: rule.resourceTypes.contains(.image)
-            case .media: rule.resourceTypes.contains(.media)
-            case .request: rule.resourceTypes.contains(.fetch)
+            case .script: rule.types.contains(.script)
+            case .image: rule.types.contains(.image)
+            case .media: rule.types.contains(.media)
+            case .request: rule.types.contains(.fetch)
             }
         }
     }

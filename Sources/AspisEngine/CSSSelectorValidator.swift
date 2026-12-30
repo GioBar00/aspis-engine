@@ -7,15 +7,6 @@ import Foundation
 /// Says whether WebKit understands a selector. One that it does not, such as uBlock Origin's `:matches-media()`, `div..ad` or
 /// `div[id=123]`, can cost all the other rules of the same content blocker, so nothing doubtful may pass.
 public enum CSSSelectorValidator {
-    /// What only blockers know: uBlock Origin, Adblock Plus and AdGuard.
-    private static let nonStandardPseudoNames: Set<String> = [
-        "has-text", "upward", "xpath", "matches-css", "matches-css-before",
-        "matches-css-after", "matches-path", "matches-attr", "matches-prop",
-        "matches-media", "min-text-length", "watch-attr", "others", "nth-ancestor",
-        "remove", "remove-attr", "remove-class", "style", "contains", "inject",
-        "if", "if-not", "is-text", "-abp-contains", "-abp-has", "-abp-properties"
-    ]
-
     /// Pseudo-classes WebKit parses in the Safari releases Aspis supports (18 and later), with whether
     /// each takes an argument. Anything else, such as uBO's `:shadow()`, would make WebKit drop the
     /// whole `css-display-none` rule it is in.
@@ -49,606 +40,299 @@ public enum CSSSelectorValidator {
         "enabled", "lang", "before", "after", "first-line", "first-letter"
     ]
 
-    private struct Context {
-        /// Inside the argument of `:has()`, where WebKit rejects another `:has()` and pseudo-elements.
-        var insideHas = false
-        /// Inside a selector-list argument (`:not()`, `:is()`, `:where()`, `of S`), where pseudo-elements are invalid.
-        var insideSelectorArgument = false
-        /// A pseudo-element ends its complex selector: nothing may follow it (`a::before .x`, `a::before.x`).
-        var afterPseudoElement = false
-        /// How many arguments this is in.
-        var depth = 0
-        /// Records every pseudo-class and pseudo-element name met, for `isChunkSafe`.
-        var names: [String]? = nil
-    }
-
     /// Whether this selector, or each in a list of them, can be in a `css-display-none` rule.
-    public static func isValidWebKitSelector(_ selector: String) -> Bool {
-        var context = Context()
-        return validate(selector, &context)
-    }
+    public static func isValidWebKitSelector(_ selector: String) -> Bool { check(selector).isValid }
 
     /// True when `selector` is valid and uses only long-standing pseudo-classes, so it can share a
     /// `css-display-none` rule with other selectors. WebKit drops the whole rule when one selector in it
     /// fails to parse, so newer syntax such as `:has()` gets a rule of its own.
     public static func isChunkSafe(_ selector: String) -> Bool {
-        var context = Context(names: [])
-        guard validate(selector, &context) else { return false }
-        return (context.names ?? []).allSatisfy(chunkSafePseudoClasses.contains)
+        let check = check(selector)
+        return check.isValid && check.isChunkSafe
+    }
+
+    private static func check(_ selector: String) -> (isValid: Bool, isChunkSafe: Bool) {
+        selector.withBytes { bytes in
+            let text = bytes.extracting(bytes.trimmed)
+            guard text.count <= 4_096, text.allSatisfy({ $0 >= 0x20 && $0 != 0x7F }) else { return (false, false) }
+            var reader = Reader()
+            return (reader.readList(text), reader.isChunkSafe)
+        }
     }
 
     /// Such as `body > div:nth-of-type(2)`. It held an advert once. After the next change of the website it is all of the content.
     static func isPositionInBody(_ selector: String) -> Bool {
-        (selector.hasPrefix("body") || selector.hasPrefix("html"))
-            && selector.contains(/^(html\s*>?\s*)?body\s*>\s*[a-z*]+:((nth|nth-last)-(of-type|child)\([^()]*\)|(first|last|only)-(child|of-type))$/)
+        guard selector.hasPrefix("body") || selector.hasPrefix("html"), let child = selector.lastIndex(of: ">"),
+              ["body", "htmlbody", "html>body"].contains(selector[..<child].filter { !$0.isWhitespace })
+        else { return false }
+        let parts = selector[child...].dropFirst().drop(while: \.isWhitespace).split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 2, !parts[0].isEmpty, parts[0].utf8.allSatisfy({ $0.isLowercaseLetter || $0 == .star }) else { return false }
+        let place = parts[1].prefix { $0 != "(" }
+        let argument = parts[1].dropFirst(place.count)
+        guard ["child", "of-type"].contains(where: place.hasSuffix) else { return false }
+        return switch place.replacing("-child", with: "").replacing("-of-type", with: "") {
+        case "first", "last", "only": argument.isEmpty
+        case "nth", "nth-last": argument.last == ")" && !argument.dropFirst().dropLast().contains { "()".contains($0) }
+        default: false
+        }
     }
 
     /// The selectors of a list, without empty ones. Commas in quotes, brackets and parentheses do not separate selectors.
     public static func splitList(_ list: String) -> [String] {
         var nesting = SelectorNesting()
-        return list.split { nesting.isAtTopLevel($0) && $0 == "," }
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return list.utf8.split { nesting.isAtTopLevel($0) && $0 == .comma }
+            .map { Substring($0).trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
     }
 
-    private static func validate(_ selector: String, _ context: inout Context) -> Bool {
-        let trimmed = selector.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.utf8.count <= 4_096 else { return false }
+    /// Reads a selector from its start to its end. Each function begins at `index`, leaves it behind what it has read, and returns false for
+    /// what WebKit does not understand.
+    private struct Reader {
+        var isChunkSafe = true
+        private var index = 0
+        /// How many arguments this is in. Pseudo-elements are not allowed in any.
+        private var depth = 0
+        /// Inside the argument of `:has()`, where WebKit rejects another one.
+        private var isInHas = false
+        /// A pseudo-element ends its selector: nothing may follow it (`a::before .x`, `a::before.x`).
+        private var isAfterPseudoElement = false
 
-        for scalar in trimmed.unicodeScalars {
-            let v = scalar.value
-            if v < 0x20 || v == 0x7F { return false }
+        /// Selectors with commas between them, up to the end of the text or of the argument.
+        /// - Parameter isRelative: Whether each can begin with a combinator, as in `:has(> img)`.
+        mutating func readList(_ text: Bytes, isRelative: Bool = false) -> Bool {
+            repeat {
+                guard readSelector(text, isRelative: isRelative) else { return false }
+            } while skip(.comma, in: text)
+            return depth == 0 ? index == text.count : peek(text) == .closeParenthesis
         }
 
-        let chars = Array(trimmed)
-        return validateSelectorList(chars, start: 0, end: chars.count, allowLeadingCombinator: false, &context)
-    }
-
-    /// Not with `SelectorNesting`, because here a bracket that nothing closes has to be found.
-    private static func validateSelectorList(
-        _ chars: [Character],
-        start: Int,
-        end: Int,
-        allowLeadingCombinator: Bool,
-        _ context: inout Context
-    ) -> Bool {
-        var i = start
-        skipWhitespace(chars, &i, end)
-        guard i < end else { return false }
-
-        var segmentStart = i
-        var parenDepth = 0
-        var bracketDepth = 0
-        var inSingle = false
-        var inDouble = false
-
-        while i < end {
-            let ch = chars[i]
-            if ch == "\\" {
-                guard i + 1 < end else { return false }
-                i += 2
-                continue
-            }
-            if inSingle {
-                if ch == "'" { inSingle = false }
-                i += 1
-                continue
-            }
-            if inDouble {
-                if ch == "\"" { inDouble = false }
-                i += 1
-                continue
-            }
-            switch ch {
-            case "'":
-                inSingle = true
-            case "\"":
-                inDouble = true
-            case "(":
-                parenDepth += 1
-            case ")":
-                parenDepth -= 1
-                if parenDepth < 0 { return false }
-            case "[":
-                bracketDepth += 1
-            case "]":
-                bracketDepth -= 1
-                if bracketDepth < 0 { return false }
-            case "{", "}", ";":
-                return false
-            case "/" where i + 1 < end && chars[i + 1] == "*":
-                return false
-            case "," where parenDepth == 0 && bracketDepth == 0:
-                guard validateComplexSelector(
-                    chars,
-                    start: segmentStart,
-                    end: i,
-                    allowLeadingCombinator: allowLeadingCombinator,
-                    &context
-                ) else {
-                    return false
+        /// Compounds with combinators between them: `.a > .b .c`.
+        private mutating func readSelector(_ text: Bytes, isRelative: Bool) -> Bool {
+            isAfterPseudoElement = false
+            skipSpace(in: text)
+            if isRelative { skipCombinator(in: text) }
+            while true {
+                guard readCompound(text) else { return false }
+                let hasSpace = skipSpace(in: text)
+                switch peek(text) {
+                case nil, .comma, .closeParenthesis: return true
+                case _ where isAfterPseudoElement: return false
+                default: guard skipCombinator(in: text) || hasSpace else { return false }
                 }
-                i += 1
-                skipWhitespace(chars, &i, end)
-                guard i < end else { return false }
-                segmentStart = i
-                continue
-            default:
-                break
             }
-            i += 1
         }
 
-        guard !inSingle, !inDouble, parenDepth == 0, bracketDepth == 0 else { return false }
-        return validateComplexSelector(
-            chars,
-            start: segmentStart,
-            end: end,
-            allowLeadingCombinator: allowLeadingCombinator,
-            &context
-        )
-    }
-
-    /// Validates a single complex selector (`compound (combinator compound)*`).
-    private static func validateComplexSelector(
-        _ chars: [Character],
-        start: Int,
-        end: Int,
-        allowLeadingCombinator: Bool,
-        _ context: inout Context
-    ) -> Bool {
-        var i = start
-        var limit = end
-        skipWhitespace(chars, &i, limit)
-        while limit > i && chars[limit - 1].isWhitespace {
-            limit -= 1
-        }
-        guard i < limit else { return false }
-        let outerAfterPseudoElement = context.afterPseudoElement
-        context.afterPseudoElement = false
-        defer { context.afterPseudoElement = outerAfterPseudoElement }
-
-        // Optional leading combinator only allowed inside relative selectors like `:has(> img)`
-        if isExplicitCombinator(chars[i]) {
-            guard allowLeadingCombinator else { return false }
-            i += 1
-            skipWhitespace(chars, &i, limit)
-            guard i < limit, !isExplicitCombinator(chars[i]) else { return false }
-        }
-
-        var expectCompound = true
-        while i < limit {
-            if expectCompound {
-                guard parseCompoundSelector(chars, &i, limit, &context) else { return false }
-                expectCompound = false
+        /// What one element has to be: `div.a#b[c]:hover`.
+        private mutating func readCompound(_ text: Bytes) -> Bool {
+            let start = index
+            // The only namespace a content blocker can name is every one: `*|a`.
+            if text.has("*|", at: index) {
+                index += 2
+                guard readTypeName(text) else { return false }
             } else {
-                var sawWhitespace = false
-                while i < limit && chars[i].isWhitespace {
-                    sawWhitespace = true
-                    i += 1
+                _ = readTypeName(text)
+            }
+            while let sign = peek(text), [.dot, .hash, .openBracket, .colon].contains(sign) {
+                if isAfterPseudoElement { return false }
+                index += 1
+                let isRead = switch sign {
+                case .openBracket: readAttribute(text)
+                case .colon: readPseudo(text)
+                default: readIdentifier(text)
                 }
-                if i >= limit { break }
-                if context.afterPseudoElement { return false }
-
-                if isExplicitCombinator(chars[i]) {
-                    i += 1
-                    skipWhitespace(chars, &i, limit)
-                    // Reject trailing combinator or consecutive combinators (`>>`, `> +`, etc.)
-                    guard i < limit, !isExplicitCombinator(chars[i]) else { return false }
-                    expectCompound = true
-                } else if sawWhitespace {
-                    // Descendant combinator
-                    expectCompound = true
-                } else {
-                    return false
-                }
+                guard isRead else { return false }
             }
+            return index > start
         }
 
-        return !expectCompound
-    }
+        private mutating func readTypeName(_ text: Bytes) -> Bool { skip(.star, in: text) || readIdentifier(text) }
 
-    /// Parses one compound selector: optional type/universal selector + one or more simple selectors.
-    private static func parseCompoundSelector(
-        _ chars: [Character],
-        _ i: inout Int,
-        _ limit: Int,
-        _ context: inout Context
-    ) -> Bool {
-        let initial = i
+        /// `name]`, `name="value" i]`
+        private mutating func readAttribute(_ text: Bytes) -> Bool {
+            skipSpace(in: text)
+            if text.has("*|", at: index) { index += 2 }
+            guard readIdentifier(text) else { return false }
+            skipSpace(in: text)
+            if skip(.closeBracket, in: text) { return true }
 
-        // Optional type selector (`div`, `ns|div`, `*|div`, `*`)
-        if i < limit && chars[i] == "*" {
-            i += 1
-            if i < limit && chars[i] == "|" {
-                i += 1
-                if i < limit && chars[i] == "*" {
-                    i += 1
-                } else if !parseCSSIdentifier(chars, &i, limit, allowLeadingDigit: false) {
-                    return false
-                }
+            if let sign = peek(text), [.tilde, .bar, .caret, .dollar, .star].contains(sign) { index += 1 }
+            guard skip(.equals, in: text) else { return false }
+            skipSpace(in: text)
+            // A value without quotes has to be an identifier: `[id=123]` is none.
+            guard readString(text) || readIdentifier(text) else { return false }
+            skipSpace(in: text)
+            // Whether capitals and small letters are the same
+            if let flag = peek(text), "iIsS".utf8.contains(flag) {
+                index += 1
+                skipSpace(in: text)
             }
-        } else if i < limit && isIdentStart(chars, at: i, limit: limit, allowLeadingDigit: false) {
-            guard parseCSSIdentifier(chars, &i, limit, allowLeadingDigit: false) else { return false }
-            if i < limit && chars[i] == "|" {
-                // Namespace prefix (must not be `|=`)
-                guard i + 1 < limit, chars[i + 1] != "=" else { return false }
-                i += 1
-                if i < limit && chars[i] == "*" {
-                    i += 1
-                } else if !parseCSSIdentifier(chars, &i, limit, allowLeadingDigit: false) {
-                    return false
-                }
-            }
+            return skip(.closeBracket, in: text)
         }
 
-        // Zero or more subclass/pseudo selectors (`.cls`, `#id`, `[attr]`, `:pseudo`, `::pseudo-el`)
-        while i < limit {
-            let ch = chars[i]
-            if ch.isWhitespace || isExplicitCombinator(ch) {
-                break
+        private mutating func readString(_ text: Bytes) -> Bool {
+            guard let quote = peek(text), quote == .quote || quote == .apostrophe else { return false }
+            index += 1
+            while let byte = peek(text) {
+                index += byte == .backslash ? 2 : 1
+                if byte == quote { return true }
             }
-            if context.afterPseudoElement { return false }
-            switch ch {
-            case ".":
-                i += 1
-                guard parseCSSIdentifier(chars, &i, limit, allowLeadingDigit: false) else { return false }
-            case "#":
-                i += 1
-                // HTML IDs occasionally start with escaped characters; CSS ID selectors require a valid CSS ident
-                guard parseCSSIdentifier(chars, &i, limit, allowLeadingDigit: false) else { return false }
-            case "[":
-                guard parseAttributeSelector(chars, &i, limit) else { return false }
-            case ":":
-                guard parsePseudoSelector(chars, &i, limit, &context) else { return false }
-            default:
-                return false
+            return false
+        }
+
+        /// `hover`, `:before`, `not(.a)`
+        private mutating func readPseudo(_ text: Bytes) -> Bool {
+            let hasTwoColons = skip(.colon, in: text)
+            let start = index
+            guard readIdentifier(text) else { return false }
+            let name = String(text.extracting(start..<index)).lowercased()
+            let hasArgument = peek(text) == .openParenthesis
+            isChunkSafe = isChunkSafe && chunkSafePseudoClasses.contains(name)
+
+            if hasTwoColons || ["before", "after", "first-line", "first-letter"].contains(name) {
+                isAfterPseudoElement = true
+                return supportedPseudoElements.contains(name) && !hasArgument && depth == 0
             }
+            guard supportedPseudoClasses[name] == hasArgument else { return false }
+            return !hasArgument || readArgument(of: name, in: text)
         }
 
-        return i > initial
-    }
-
-    private static func parseAttributeSelector(
-        _ chars: [Character],
-        _ i: inout Int,
-        _ limit: Int
-    ) -> Bool {
-        guard i < limit, chars[i] == "[" else { return false }
-        i += 1
-        skipWhitespace(chars, &i, limit)
-
-        // Attribute name (optional `ns|` or `*|`)
-        if i < limit && chars[i] == "*" && i + 1 < limit && chars[i + 1] == "|" {
-            i += 2
+        private mutating func readArgument(of name: String, in text: Bytes) -> Bool {
+            index += 1
+            depth += 1
+            defer { depth -= 1 }
+            guard depth <= SelectorNesting.limit else { return false }
+            let isRead: Bool
+            switch name {
+            case "has":
+                guard !isInHas else { return false }
+                isInHas = true
+                isRead = readList(text, isRelative: true)
+                isInHas = false
+            case "nth-child", "nth-last-child": isRead = readPosition(text, canNameSelectors: true)
+            case "nth-of-type", "nth-last-of-type": isRead = readPosition(text, canNameSelectors: false)
+            case "dir":
+                skipSpace(in: text)
+                isRead = skipWord("ltr", in: text) || skipWord("rtl", in: text)
+                skipSpace(in: text)
+            case "lang": isRead = readLanguages(text)
+            default: isRead = readList(text)
+            }
+            return isRead && skip(.closeParenthesis, in: text)
         }
-        guard parseCSSIdentifier(chars, &i, limit, allowLeadingDigit: false) else { return false }
-        if i < limit && chars[i] == "|" && (i + 1 >= limit || chars[i + 1] != "=") {
-            i += 1
-            guard parseCSSIdentifier(chars, &i, limit, allowLeadingDigit: false) else { return false }
-        }
 
-        skipWhitespace(chars, &i, limit)
-        guard i < limit else { return false }
-
-        if chars[i] == "]" {
-            i += 1
+        /// `en, "de-*"`
+        private mutating func readLanguages(_ text: Bytes) -> Bool {
+            repeat {
+                skipSpace(in: text)
+                guard !text.has("--", at: index), !text.has("--", at: index + 1), readString(text) || readIdentifier(text) else { return false }
+                skipSpace(in: text)
+            } while skip(.comma, in: text)
             return true
         }
 
-        // Matcher: `=`, `~=`, `|=`, `^=`, `$=`, `*=`
-        let op = chars[i]
-        if op == "=" {
-            i += 1
-        } else if (op == "~" || op == "|" || op == "^" || op == "$" || op == "*")
-                    && i + 1 < limit && chars[i + 1] == "="
-        {
-            i += 2
-        } else {
-            return false
+        /// `odd`, `3`, `-n + 3`, and `2n of .a`.
+        private mutating func readPosition(_ text: Bytes, canNameSelectors: Bool) -> Bool {
+            skipSpace(in: text)
+            if !skipWord("odd", in: text), !skipWord("even", in: text) {
+                skipSign(in: text)
+                let hasNumber = skipDigits(in: text)
+                if skipWord("n", in: text) {
+                    let end = index
+                    skipSpace(in: text)
+                    if skipSign(in: text) {
+                        skipSpace(in: text)
+                        guard skipDigits(in: text) else { return false }
+                    } else {
+                        index = end
+                    }
+                } else if !hasNumber {
+                    return false
+                }
+            }
+            if skipSpace(in: text), canNameSelectors, skipWord("of", in: text) { return skipSpace(in: text) && readList(text) }
+            return true
         }
 
-        skipWhitespace(chars, &i, limit)
-        guard i < limit else { return false }
-
-        // Attribute value: quoted string OR valid CSS identifier (rejects unquoted digits like `[id=123]`)
-        if chars[i] == "\"" || chars[i] == "'" {
-            let quote = chars[i]
-            i += 1
-            var closed = false
-            while i < limit {
-                if chars[i] == "\\" {
-                    guard i + 1 < limit else { return false }
-                    i += 2
-                    continue
-                }
-                if chars[i] == quote {
-                    i += 1
-                    closed = true
+        /// A name, as CSS has it: `a-b`, `--x`, `-\31 a`.
+        private mutating func readIdentifier(_ text: Bytes) -> Bool {
+            guard isAtIdentifier(text) else { return false }
+            if peek(text) == .hyphen { index += 1 }
+            while let byte = peek(text) {
+                if byte == .backslash {
+                    guard readEscape(text) else { return false }
+                } else if byte.isIdentifier {
+                    index += 1
+                } else {
                     break
                 }
-                i += 1
             }
-            guard closed else { return false }
-        } else {
-            guard parseCSSIdentifier(chars, &i, limit, allowLeadingDigit: false) else { return false }
+            return true
         }
 
-        skipWhitespace(chars, &i, limit)
-
-        // Optional case-sensitivity flag (`i` / `I` / `s` / `S`)
-        if i < limit && (chars[i] == "i" || chars[i] == "I" || chars[i] == "s" || chars[i] == "S") {
-            let next = i + 1
-            if next < limit && (chars[next].isWhitespace || chars[next] == "]") {
-                i += 1
-                skipWhitespace(chars, &i, limit)
+        private func isAtIdentifier(_ text: Bytes) -> Bool {
+            func canBegin(_ byte: UInt8, at place: Int) -> Bool {
+                byte == .backslash ? place + 1 < text.count : byte.isIdentifier && !byte.isDigit && byte != .hyphen
             }
+            // `-->` ends a comment in old pages, and CSS still knows it.
+            guard let first = peek(text), !text.has("-->", at: index) else { return false }
+            guard first == .hyphen else { return canBegin(first, at: index) }
+            return index + 1 < text.count && (text[index + 1] == .hyphen || canBegin(text[index + 1], at: index + 1))
         }
 
-        guard i < limit, chars[i] == "]" else { return false }
-        i += 1
-        return true
-    }
-
-    private static func parsePseudoSelector(
-        _ chars: [Character],
-        _ i: inout Int,
-        _ limit: Int,
-        _ context: inout Context
-    ) -> Bool {
-        guard i < limit, chars[i] == ":" else { return false }
-        i += 1
-        let isDoubleColon = i < limit && chars[i] == ":"
-        if isDoubleColon {
-            i += 1
+        /// A backslash and any character, or up to six hexadecimal digits and a space.
+        private mutating func readEscape(_ text: Bytes) -> Bool {
+            guard index + 1 < text.count else { return false }
+            index += 1
+            let start = index
+            while index < min(start + 6, text.count), text[index].isHexDigit { index += 1 }
+            if index == start { index += 1 } else { _ = skip(.space, in: text) }
+            return true
         }
 
-        let nameStart = i
-        guard parseCSSIdentifier(chars, &i, limit, allowLeadingDigit: false) else { return false }
-        let name = String(chars[nameStart..<i]).lowercased()
+        private func peek(_ text: Bytes) -> UInt8? { index < text.count ? text[index] : nil }
 
-        // Reject known non-standard uBO / ABP / AdGuard pseudo-classes
-        if nonStandardPseudoNames.contains(name) || name.hasPrefix("-abp-") {
-            return false
-        }
-        let isFunctional = i < limit && chars[i] == "("
-        let isPseudoElement = isDoubleColon || (!isFunctional && ["before", "after", "first-line", "first-letter"].contains(name))
-        if isDoubleColon {
-            guard supportedPseudoElements.contains(name), !isFunctional else { return false }
-        } else {
-            guard let takesArgument = supportedPseudoClasses[name], takesArgument == isFunctional else { return false }
-        }
-        if isPseudoElement && (context.insideHas || context.insideSelectorArgument) { return false }
-        if isPseudoElement { context.afterPseudoElement = true }
-        if name == "has" && context.insideHas { return false }
-        context.names?.append(name)
-
-        // Functional pseudo-class: `:not(...)`, `:is(...)`, `:where(...)`, `:has(...)`, `:nth-child(...)`, etc.
-        if isFunctional {
-            let openIdx = i
-            var depth = 1
-            var j = i + 1
-            var inSingle = false
-            var inDouble = false
-            while j < limit && depth > 0 {
-                let c = chars[j]
-                if c == "\\" {
-                    guard j + 1 < limit else { return false }
-                    j += 2
-                    continue
-                }
-                if inSingle {
-                    if c == "'" { inSingle = false }
-                } else if inDouble {
-                    if c == "\"" { inDouble = false }
-                } else if c == "'" {
-                    inSingle = true
-                } else if c == "\"" {
-                    inDouble = true
-                } else if c == "(" {
-                    depth += 1
-                } else if c == ")" {
-                    depth -= 1
-                    if depth == 0 { break }
-                } else if c == "{" || c == "}" || c == ";" {
-                    return false
-                }
-                j += 1
-            }
-
-            guard depth == 0, !inSingle, !inDouble else { return false }
-            let argStart = openIdx + 1
-            let argEnd = j
-            var trimmedArgStart = argStart
-            skipWhitespace(chars, &trimmedArgStart, argEnd)
-            guard trimmedArgStart < argEnd else { return false }
-
-            // Validate selector-list arguments for standard selector-taking pseudo-classes
-            let outerInsideArgument = context.insideSelectorArgument
-            context.insideSelectorArgument = true
-            context.depth += 1
-            defer {
-                context.insideSelectorArgument = outerInsideArgument
-                context.depth -= 1
-            }
-            guard context.depth <= SelectorNesting.limit else { return false }
-            switch name {
-            case "not", "is", "where", "matches", "-webkit-any":
-                guard validateSelectorList(chars, start: argStart, end: argEnd, allowLeadingCombinator: false, &context) else {
-                    return false
-                }
-            case "has":
-                let outer = context.insideHas
-                context.insideHas = true
-                defer { context.insideHas = outer }
-                guard validateSelectorList(chars, start: argStart, end: argEnd, allowLeadingCombinator: true, &context) else {
-                    return false
-                }
-            case "nth-child", "nth-last-child", "nth-of-type", "nth-last-of-type":
-                guard validateNthArgument(chars, start: argStart, end: argEnd, allowsOf: name.hasSuffix("child"), &context) else {
-                    return false
-                }
-            case "dir":
-                let value = String(chars[argStart..<argEnd]).trimmingCharacters(in: .whitespaces).lowercased()
-                guard value == "ltr" || value == "rtl" else { return false }
-            default:
-                break
-            }
-
-            i = j + 1
+        private mutating func skip(_ byte: UInt8, in text: Bytes) -> Bool {
+            guard peek(text) == byte else { return false }
+            index += 1
+            return true
         }
 
-        return true
-    }
-
-    /// `An+B` (`odd`, `even`, `3`, `-n+3`, `2n + 1`), and for `:nth-child()` / `:nth-last-child()` an
-    /// optional `of <selector list>`.
-    private static func validateNthArgument(
-        _ chars: [Character],
-        start: Int,
-        end: Int,
-        allowsOf: Bool,
-        _ context: inout Context
-    ) -> Bool {
-        var anPlusBEnd = end
-        if allowsOf {
-            var depth = 0
-            var j = start
-            while j + 3 < end {
-                switch chars[j] {
-                case "(", "[": depth += 1
-                case ")", "]": depth -= 1
-                default:
-                    if depth == 0, chars[j].isWhitespace,
-                       chars[j + 1].lowercased() == "o", chars[j + 2].lowercased() == "f", chars[j + 3].isWhitespace
-                    {
-                        guard validateSelectorList(chars, start: j + 4, end: end, allowLeadingCombinator: false, &context) else {
-                            return false
-                        }
-                        anPlusBEnd = j
-                        j = end
-                        continue
-                    }
-                }
-                j += 1
-            }
-        }
-        let text = String(chars[start..<anPlusBEnd]).trimmingCharacters(in: .whitespaces).lowercased()
-        return text.wholeMatch(of: /odd|even|[+-]?[0-9]+|[+-]?[0-9]*n(\s*[+-]\s*[0-9]+)?/) != nil
-    }
-
-    private static func parseCSSIdentifier(
-        _ chars: [Character],
-        _ i: inout Int,
-        _ limit: Int,
-        allowLeadingDigit: Bool
-    ) -> Bool {
-        guard i < limit else { return false }
-        guard isIdentStart(chars, at: i, limit: limit, allowLeadingDigit: allowLeadingDigit) else {
-            return false
+        @discardableResult
+        private mutating func skipWhile(in text: Bytes, _ matches: (UInt8) -> Bool) -> Bool {
+            let start = index
+            index = text.firstIndex(from: index) { !matches($0) } ?? text.count
+            return index > start
         }
 
-        // Handle leading `-` rules: `--foo` ok, `-a` ok, `-\31 ` ok; bare `-` or `-1` invalid
-        if chars[i] == "-" {
-            i += 1
-            guard i < limit else { return false }
-            if chars[i] == "-" {
-                i += 1
-            } else if chars[i] == "\\" {
-                guard parseEscape(chars, &i, limit) else { return false }
-            } else if isIdentLetter(chars[i]) {
-                i += 1
-            } else {
-                return false
-            }
-        } else if chars[i] == "\\" {
-            guard parseEscape(chars, &i, limit) else { return false }
-        } else {
-            i += 1
+        @discardableResult
+        private mutating func skipSpace(in text: Bytes) -> Bool { skipWhile(in: text, \.isSpace) }
+
+        private mutating func skipDigits(in text: Bytes) -> Bool { skipWhile(in: text, \.isDigit) }
+
+        /// - Returns: Whether there was one, and the white space behind it is skipped as well.
+        @discardableResult
+        private mutating func skipCombinator(in text: Bytes) -> Bool {
+            guard let sign = peek(text), [UInt8(ascii: ">"), .plus, .tilde].contains(sign) else { return false }
+            index += 1
+            skipSpace(in: text)
+            return true
         }
 
-        while i < limit {
-            let ch = chars[i]
-            if ch == "\\" {
-                guard parseEscape(chars, &i, limit) else { return false }
-            } else if isIdentChar(ch) {
-                i += 1
-            } else {
-                break
-            }
-        }
-        return true
-    }
+        @discardableResult
+        private mutating func skipSign(in text: Bytes) -> Bool { skip(.plus, in: text) || skip(.hyphen, in: text) }
 
-    private static func parseEscape(_ chars: [Character], _ i: inout Int, _ limit: Int) -> Bool {
-        guard i + 1 < limit, chars[i] == "\\" else { return false }
-        let next = chars[i + 1]
-        if next == "\n" || next == "\r" { return false }
-        i += 2
-        // Optional up to 5 more hex digits + optional single trailing whitespace for CSS unicode escape
-        if isHexDigit(next) {
-            var count = 1
-            while count < 6 && i < limit && isHexDigit(chars[i]) {
-                i += 1
-                count += 1
-            }
-            if i < limit && chars[i] == " " {
-                i += 1
-            }
-        }
-        return true
-    }
-
-    private static func isIdentStart(
-        _ chars: [Character],
-        at index: Int,
-        limit: Int,
-        allowLeadingDigit: Bool
-    ) -> Bool {
-        let ch = chars[index]
-        if ch == "\\" { return index + 1 < limit }
-        if ch == "-" {
-            guard index + 1 < limit else { return false }
-            let next = chars[index + 1]
-            return next == "-" || next == "\\" || isIdentLetter(next)
-        }
-        if allowLeadingDigit && isASCIIDigit(ch) { return true }
-        return isIdentLetter(ch)
-    }
-
-    private static func isIdentLetter(_ ch: Character) -> Bool {
-        guard let scalar = ch.unicodeScalars.first, ch.unicodeScalars.count == 1 else {
-            return true // multi-scalar Unicode glyph
-        }
-        let v = scalar.value
-        return (v >= 65 && v <= 90)   // A-Z
-            || (v >= 97 && v <= 122)  // a-z
-            || v == 95                // _
-            || v >= 0x80              // non-ASCII
-    }
-
-    private static func isIdentChar(_ ch: Character) -> Bool {
-        isIdentLetter(ch) || isASCIIDigit(ch) || ch == "-"
-    }
-
-    private static func isASCIIDigit(_ ch: Character) -> Bool {
-        guard let scalar = ch.unicodeScalars.first, ch.unicodeScalars.count == 1 else { return false }
-        return scalar.value >= 48 && scalar.value <= 57
-    }
-
-    private static func isHexDigit(_ ch: Character) -> Bool {
-        guard let scalar = ch.unicodeScalars.first, ch.unicodeScalars.count == 1 else { return false }
-        let v = scalar.value
-        return (v >= 48 && v <= 57) || (v >= 65 && v <= 70) || (v >= 97 && v <= 102)
-    }
-
-    private static func isExplicitCombinator(_ ch: Character) -> Bool {
-        ch == ">" || ch == "+" || ch == "~"
-    }
-
-    private static func skipWhitespace(_ chars: [Character], _ i: inout Int, _ limit: Int) {
-        while i < limit && chars[i].isWhitespace {
-            i += 1
+        /// - Parameter word: In small letters. The text can have capitals.
+        private mutating func skipWord(_ word: String, in text: Bytes) -> Bool {
+            let end = index + word.utf8.count
+            guard end <= text.count, String(text.extracting(index..<end)).lowercased() == word else { return false }
+            index = end
+            return true
         }
     }
+}
+
+private extension UInt8 {
+    /// Whether it can be in a name. For CSS, everything outside ASCII is a letter.
+    var isIdentifier: Bool { isLowercaseLetter || (self | 0x20).isLowercaseLetter || isDigit || self == .hyphen || self == .underscore || !isASCII }
+    var isHexDigit: Bool { isDigit || (UInt8(ascii: "a")...UInt8(ascii: "f")).contains(self | 0x20) }
 }

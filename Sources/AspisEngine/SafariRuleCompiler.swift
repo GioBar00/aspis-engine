@@ -119,7 +119,7 @@ public struct SafariRuleCompiler: Sendable {
 
         mutating func appendExceptedBlock(_ group: [SafariContentBlockerRule]) {
             guard seenExceptedBlocks.insert(group).inserted else { return }
-            func isForPages(_ rule: SafariContentBlockerRule) -> Bool { rule.trigger.resourceType?.contains(ResourceType.document.rawValue) ?? true }
+            func isForPages(_ rule: SafariContentBlockerRule) -> Bool { rule.trigger.resourceType?.contains("document") ?? true }
             exceptedPageBlocks += group.filter(isForPages)
             exceptedBlocks += group.filter { !isForPages($0) }
         }
@@ -150,14 +150,14 @@ public struct SafariRuleCompiler: Sendable {
         private var documentAllowed: Set<String> = []
 
         /// - Parameter domain: The rule's `unconditionalDomain`.
-        mutating func add(_ rule: NetworkRule, domain: String?) {
+        mutating func add(_ rule: NetworkRule, domain: String?, from slot: ContentBlockerSlot) {
             guard let domain else { return }
             if rule.isException {
-                if rule.isDocumentRule { documentAllowed.insert(domain) } else { allowed.insert(domain) }
-            } else if !rule.isDocumentRule {
+                if rule.types.contains(.page) { documentAllowed.insert(domain) } else { allowed.insert(domain) }
+            } else if !rule.types.contains(.page) {
                 blocked.insert(domain)
                 if rule.isImportant { important.insert(domain) }
-                if rule.slot == .custom { deliberate.insert(domain) }
+                if slot == .custom { deliberate.insert(domain) }
             }
         }
 
@@ -219,7 +219,7 @@ public struct SafariRuleCompiler: Sendable {
         // The lists hide the whole of a page such as consent.google.com, because a scriptlet answers it with "Reject all".
         // The blockers also work while Aspis: Extra is off in Safari, and then the hide would leave an empty page nobody can get past.
         for rule in parsedLists.lazy.flatMap(\.scriptletRules) where rule.name == "trusted-click-element" && !rule.isException {
-            specificHideHosts.formUnion(rule.expandedIncludeDomains.filter { $0.hasPrefix("consent.") })
+            specificHideHosts.formUnion(rule.sites.expandedDomains.filter { $0.hasPrefix("consent.") })
         }
         let sitesWithoutHides = SiteIndex(specificHideHosts)
 
@@ -228,11 +228,10 @@ public struct SafariRuleCompiler: Sendable {
 
         // 2. Compile each list's rules into its target slot
         for list in parsedLists {
-            for skipped in list.skippedRules { skip(skipped.reason) }
+            for (reason, count) in list.skipped { skip(reason, count: count) }
 
             // 2a. Host rules -> Safari domain block + DNS domain set (honoring pure-domain `$badfilter`)
-            for host in list.hostRules {
-                guard let normalized = DomainNormalizer.normalizeDomain(host.domain) else { continue }
+            for normalized in list.hosts {
                 if badFilters.domains.contains(normalized) {
                     badFilterCancellations += 1
                     skip(.cancelledByBadFilter)
@@ -240,7 +239,7 @@ public struct SafariRuleCompiler: Sendable {
                 }
                 dns.blocked.insert(normalized)
                 dns.deliberate.insert(normalized)
-                buckets[host.slot]?.networkBlocks.append(
+                buckets[list.slot]?.networkBlocks.append(
                     SafariContentBlockerRule(trigger: .init(urlFilter: WebKitRegexTranslator.regexForDomain(normalized)), action: .init(type: .block))
                 )
             }
@@ -260,28 +259,28 @@ public struct SafariRuleCompiler: Sendable {
                 case .hidingException:
                     continue
                 case .excepted(let group):
-                    buckets[rule.slot]?.appendExceptedBlock(group)
+                    buckets[list.slot]?.appendExceptedBlock(group)
                     continue
                 case .skipped(let reason):
                     skip(reason)
                     continue
                 case .compiled(let result, let domain):
-                    dns.add(rule, domain: domain)
+                    dns.add(rule, domain: domain, from: list.slot)
                     compiled = result
                 }
                 if let reason = compiled.skipped { skip(reason) }
                 for netRule in compiled.networkRules {
                     if rule.isException {
-                        buckets[rule.slot]?.networkExceptions.append(netRule)
+                        buckets[list.slot]?.networkExceptions.append(netRule)
                         globalNetworkExceptions.append(netRule)
                     } else if rule.isImportant {
-                        buckets[rule.slot]?.importantBlocks.append(netRule)
+                        buckets[list.slot]?.importantBlocks.append(netRule)
                     } else {
-                        buckets[rule.slot]?.networkBlocks.append(netRule)
+                        buckets[list.slot]?.networkBlocks.append(netRule)
                     }
                 }
                 for exception in compiled.documentExceptionRules {
-                    buckets[rule.slot]?.documentExceptions.append(exception)
+                    buckets[list.slot]?.documentExceptions.append(exception)
                     globalDocumentExceptions.append(exception)
                 }
             }
@@ -289,7 +288,7 @@ public struct SafariRuleCompiler: Sendable {
             // 2c. Declarative cosmetic rules (strictly validated + scoped + grouped for chunking)
             let cosmeticRules = list.cosmeticRules.filter { !$0.isException }
             let cosmeticOutcomes = cosmeticRules.concurrentMap(chunk: 256) { cos -> CosmeticOutcome in
-                if cos.widensInSafari { return .skipped(.unsupportedDomainConstraint) }
+                if cos.sites.widensInSafari { return .skipped(.unsupportedDomainConstraint) }
                 let exceptions = cosmeticExceptions[cos.selector] ?? .init()
                 if exceptions.isEverywhere { return .hides([]) }
                 guard CSSSelectorValidator.isValidWebKitSelector(cos.selector) else { return .skipped(.invalidSelector) }
@@ -299,7 +298,7 @@ public struct SafariRuleCompiler: Sendable {
                 switch outcome {
                 case .skipped(let reason): skip(reason)
                 case .hides(let scopes):
-                    for scope in scopes { buckets[cos.slot]?.cosmeticGroups[scope, default: []].insert(cos.selector) }
+                    for scope in scopes { buckets[list.slot]?.cosmeticGroups[scope, default: []].insert(cos.selector) }
                 }
             }
         }
@@ -376,16 +375,17 @@ public struct SafariRuleCompiler: Sendable {
         var exceptions: [String: CosmeticExceptions] = [:]
         var unsupported = 0
         for cos in lists.lazy.flatMap(\.cosmeticRules) where cos.isException {
-            let isOnlyForPatterns = !cos.domains.patterns.isEmpty && cos.includeDomains.isEmpty && cos.entities.include.isEmpty
-            if cos.widensInSafari || !cos.entities.exclude.isEmpty || isOnlyForPatterns {
+            let domains = cos.sites.includedDomains, entities = cos.sites.includedEntities
+            let hasOnlyOthers = !cos.sites.included.isEmpty && domains.isEmpty && entities.isEmpty
+            if cos.sites.widensInSafari || !cos.sites.excludedEntities.isEmpty || hasOnlyOthers {
                 unsupported += 1
-            } else if !cos.includeDomains.isEmpty || !cos.entities.include.isEmpty {
-                exceptions[cos.selector, default: .init()].hosts.formUnion(cos.includeDomains)
-                exceptions[cos.selector, default: .init()].entities.formUnion(cos.entities.include)
-            } else if cos.excludeDomains.isEmpty {
+            } else if !cos.sites.included.isEmpty {
+                exceptions[cos.selector, default: .init()].hosts.formUnion(domains)
+                exceptions[cos.selector, default: .init()].entities.formUnion(entities)
+            } else if cos.sites.excluded.isEmpty {
                 exceptions[cos.selector, default: .init()].isEverywhere = true
             } else {
-                exceptions[cos.selector, default: .init()].onlyKeptOn.formUnion(cos.excludeDomains)
+                exceptions[cos.selector, default: .init()].onlyKeptOn.formUnion(cos.sites.excludedDomains)
             }
         }
         return (exceptions, unsupported)
@@ -516,9 +516,9 @@ public struct SafariRuleCompiler: Sendable {
 
     private func outcome(of rule: NetworkRule, badFilters: BadFilters) -> NetworkOutcome {
         if badFilters.cancels(rule) { return NetworkOutcome(kind: .cancelled) }
-        if !rule.advancedModifiers.isEmpty, let block = RedirectRule.frameBlock(for: rule) { return self.outcome(of: block, badFilters: badFilters) }
+        if !rule.modifiers.isEmpty, let block = RedirectRule.frameBlock(for: rule) { return self.outcome(of: block, badFilters: badFilters) }
 
-        let isPartlyAllowing = rule.isException && !rule.isDocumentRule && rule.advancedModifiers.isEmpty
+        let isPartlyAllowing = rule.isException && !rule.types.contains(.page) && rule.modifiers.isEmpty
         let host = isPartlyAllowing ? WebKitRegexTranslator.anchoredHost(of: rule.pattern) : nil
         func outcome(_ kind: NetworkOutcome.Kind) -> NetworkOutcome { NetworkOutcome(kind: kind, partlyAllowedHost: host) }
 
@@ -528,10 +528,10 @@ public struct SafariRuleCompiler: Sendable {
         if let group = exceptedBlock(for: rule) { return outcome(.excepted(group)) }
 
         // Without a modifier that Aspis does not know, a rule would block more than its author meant, so it is left out.
-        if !rule.advancedModifiers.isEmpty || rule.hasConflictingLoadType { return outcome(.skipped(.unsupportedModifier)) }
+        if !rule.modifiers.isEmpty || rule.hasConflictingLoadType { return outcome(.skipped(.unsupportedModifier)) }
 
         // Never widen scope when a malformed domain constraint was dropped.
-        if rule.widensInSafari { return outcome(.skipped(.unsupportedDomainConstraint)) }
+        if rule.sites.widensInSafari { return outcome(.skipped(.unsupportedDomainConstraint)) }
 
         return outcome(.compiled(compileNetworkRule(rule), unconditionalDomain: rule.unconditionalDomain))
     }
@@ -550,18 +550,18 @@ public struct SafariRuleCompiler: Sendable {
     /// (`google.*`) become the entity under common suffixes. Excluded ones are written as an expression, since a block would hold
     /// under every suffix that such a list forgets.
     private func pageConditions(for rule: NetworkRule) -> Result<[PageCondition], PageConditionError> {
-        let sites = SafariContentBlockerRule.domains(rule.expandedIncludeDomains)
-        let patterns = Set(rule.domains.patterns.flatMap(\.urlFilters)).sorted()
-        let otherSites = SafariContentBlockerRule.domains(rule.excludeDomains)
-        let hasExclusions = !otherSites.isEmpty || !rule.entities.exclude.isEmpty
-        if !sites.isEmpty || !rule.domains.patterns.isEmpty {
-            if hasExclusions { return .failure(.init(reason: .mixedDomainConstraints)) }
+        let sites = SafariContentBlockerRule.domains(rule.sites.expandedDomains)
+        let patterns = Set(rule.sites.patterns.flatMap(\.urlFilters)).sorted()
+        let otherSites = SafariContentBlockerRule.domains(rule.sites.excludedDomains)
+        let otherEntities = rule.sites.excludedEntities
+        if !sites.isEmpty || !rule.sites.patterns.isEmpty {
+            if !otherSites.isEmpty || !otherEntities.isEmpty { return .failure(.init(reason: .mixedDomainConstraints)) }
             let conditions = (sites.isEmpty ? [] : [PageCondition(ifDomain: sites)]) + (patterns.isEmpty ? [] : [PageCondition(ifTopURL: patterns)])
             return conditions.isEmpty ? .failure(.init(reason: .unsupportedDomainConstraint)) : .success(conditions)
         }
-        guard !rule.entities.exclude.isEmpty else { return .success([PageCondition(unlessDomain: otherSites)]) }
-        let names = Set(rule.excludeDomains.compactMap(DomainNormalizer.ruleScope)).map(WebKitRegexTranslator.regexForDomain)
-        return .success([PageCondition(unlessTopURL: (rule.entities.exclude.map(\.urlFilter) + names).sorted())])
+        guard !otherEntities.isEmpty else { return .success([PageCondition(unlessDomain: otherSites)]) }
+        let names = Set(rule.sites.excludedDomains.compactMap(DomainNormalizer.ruleScope)).map(WebKitRegexTranslator.regexForDomain)
+        return .success([PageCondition(unlessTopURL: (otherEntities.map(\.urlFilter) + names).sorted())])
     }
 
     private struct PageConditionError: Error { let reason: SkipReason }
@@ -584,7 +584,7 @@ public struct SafariRuleCompiler: Sendable {
         if let pageHost {
             // `@@||example.com^$document`: everything on pages of this site.
             output.documentExceptionRules.append(.exemptingPages(of: [pageHost]))
-            if !rule.isSubdocumentRule && rule.resourceTypes.isEmpty { return output }
+            if rule.types == .page { return output }
         }
 
         switch WebKitRegexTranslator.translate(pattern: rule.pattern, isRegex: rule.isRegex) {
@@ -607,13 +607,13 @@ public struct SafariRuleCompiler: Sendable {
     /// that WebKit cannot express.
     private func exceptedBlock(for rule: NetworkRule) -> [SafariContentBlockerRule]? {
         // An exception cannot have exceptions: a rule behind it could not bring back only what it lifted.
-        guard !rule.isException, !rule.advancedModifiers.isEmpty || !rule.excludeDomains.isEmpty,
-              !rule.hasConflictingLoadType, !rule.widensInSafari, rule.entities.exclude.isEmpty, rule.domains.patterns.isEmpty
+        guard !rule.isException, !rule.modifiers.isEmpty || !rule.sites.excluded.isEmpty,
+              !rule.hasConflictingLoadType, !rule.sites.widensInSafari, rule.sites.excludedEntities.isEmpty, rule.sites.patterns.isEmpty
         else { return nil }
-        let sites = SafariContentBlockerRule.domains(rule.expandedIncludeDomains)
-        let otherSites = SafariContentBlockerRule.domains(rule.excludeDomains)
-        let hosts = RequestHosts(modifiers: rule.advancedModifiers)
-        guard hosts != nil || (rule.advancedModifiers.isEmpty && !sites.isEmpty && !otherSites.isEmpty) else { return nil }
+        let sites = SafariContentBlockerRule.domains(rule.sites.expandedDomains)
+        let otherSites = SafariContentBlockerRule.domains(rule.sites.excludedDomains)
+        let hosts = RequestHosts(modifiers: rule.modifiers)
+        guard hosts != nil || (rule.modifiers.isEmpty && !sites.isEmpty && !otherSites.isEmpty) else { return nil }
 
         let urlFilters: [String]
         if let hosts {
@@ -652,16 +652,16 @@ public struct SafariRuleCompiler: Sendable {
 
         func orNil(_ list: [String]) -> [String]? { list.isEmpty ? nil : list }
         /// The rule for these resource types (all if nil), in this frame context.
-        func native(_ types: Set<ResourceType>?, _ context: LoadContext? = nil) -> SafariContentBlockerRule {
+        func native(_ types: ResourceTypes?, _ context: LoadContext? = nil) -> SafariContentBlockerRule {
             SafariContentBlockerRule(
                 trigger: .init(
                     urlFilter: urlFilter,
-                    urlFilterIsCaseSensitive: rule.matchCase ? true : nil,
+                    urlFilterIsCaseSensitive: rule.isCaseSensitive ? true : nil,
                     ifDomain: orNil(condition.ifDomain),
                     unlessDomain: orNil(condition.unlessDomain),
                     ifTopURL: orNil(condition.ifTopURL),
                     unlessTopURL: orNil(condition.unlessTopURL),
-                    resourceType: types.map { $0.map(\.rawValue).sorted() },
+                    resourceType: types.map(\.webKitNames),
                     loadType: rule.loadType.map { [$0.rawValue] },
                     loadContext: context.map { [$0.rawValue] }
                 ),
@@ -670,46 +670,39 @@ public struct SafariRuleCompiler: Sendable {
         }
         /// Top pages and frames are one resource type in WebKit, told apart by the load context.
         func pages(top: Bool, frames: Bool) -> [SafariContentBlockerRule] {
-            (frames ? [native([.document], .childFrame)] : []) + (top ? [native([.document], .topFrame)] : [])
+            (frames ? [native(.frame, .childFrame)] : []) + (top ? [native(.page, .topFrame)] : [])
         }
-        func others(_ types: Set<ResourceType>) -> [SafariContentBlockerRule] {
+        func others(_ types: ResourceTypes) -> [SafariContentBlockerRule] {
             types.isEmpty ? [] : [native(types)]
         }
 
-        let named = rule.resourceTypes.subtracting(rule.excludedResourceTypes)
-        var allowed = Set(ResourceType.allCases).subtracting(rule.excludedResourceTypes)
+        let named = rule.types.subtracting(rule.excludedTypes)
+        var allowed = ResourceTypes.all.subtracting(rule.excludedTypes)
         // WebKit's `raw` takes in these four, so it would bring back the one the rule excludes.
-        if !rule.excludedResourceTypes.isDisjoint(with: [.fetch, .websocket, .ping, .other]) { allowed.remove(.raw) }
-        let top = rule.isDocumentRule && !rule.isExcludedDocumentRule
-        let frames = rule.isSubdocumentRule && !rule.isExcludedSubdocumentRule
+        if !rule.excludedTypes.isDisjoint(with: [.fetch, .websocket, .ping, .other]) { allowed.remove(.raw) }
+        let files = named.subtracting(.documents)
+        let otherFiles = allowed.subtracting(.documents)
 
         if rule.isPageException {
             if pageHost != nil {
-                output.networkRules = pages(top: false, frames: frames)
+                output.networkRules = pages(top: false, frames: named.contains(.frame))
             } else {
-                output.documentExceptionRules = [native([.document], rule.isSubdocumentRule ? nil : .topFrame)]
+                output.documentExceptionRules = [native(.page, rule.types.contains(.frame) ? nil : .topFrame)]
             }
-            output.networkRules += others(named)
-        } else if rule.isDocumentRule || rule.isSubdocumentRule {
-            output.networkRules = top && frames
-                ? [native(named.union([.document]))]
-                : pages(top: top, frames: frames) + others(named.subtracting([.document]))
-        } else if rule.isExcludedDocumentRule || rule.isExcludedSubdocumentRule {
-            output.networkRules = rule.resourceTypes.isEmpty
-                ? others(allowed.subtracting([.document])) + pages(
-                    top: !rule.isExcludedDocumentRule, frames: !rule.isExcludedSubdocumentRule
-                )
-                : others(named.subtracting([.document]))
-        } else if !rule.resourceTypes.isEmpty {
-            output.networkRules = others(named)
+            output.networkRules += others(files)
+        } else if !rule.types.isEmpty {
+            output.networkRules = named.isSuperset(of: .documents)
+                ? [native(named)]
+                : pages(top: named.contains(.page), frames: named.contains(.frame)) + others(files)
+        } else if !rule.excludedTypes.isDisjoint(with: .documents) {
+            output.networkRules = others(otherFiles) + pages(top: allowed.contains(.page), frames: allowed.contains(.frame))
         } else if rule.isException || rule.matchesAllTypes || Self.isWholeHostPattern(rule.pattern) {
-            output.networkRules = rule.excludedResourceTypes.isEmpty ? [native(nil)] : others(allowed)
+            output.networkRules = rule.excludedTypes.isEmpty ? [native(nil)] : others(allowed)
         } else {
             // uBlock Origin blocks a whole page or popup only with a rule for its host (`||ads.example^`,
             // `||1.2.3.4^`, `||name.*^`) or an explicit `$document` / `$popup` / `$all`. In WebKit any other
             // block (`/ad-manager/*`, `$~image`) would also stop a page whose own address contains the pattern.
-            output.networkRules = others(allowed.subtracting([.document, .popup]))
-                + pages(top: false, frames: allowed.contains(.document))
+            output.networkRules = others(otherFiles.subtracting(.popup)) + pages(top: false, frames: true)
         }
         return output
     }
@@ -725,14 +718,15 @@ public struct SafariRuleCompiler: Sendable {
         exceptions: CosmeticExceptions,
         sitesWithoutHides: SiteIndex
     ) -> [CosmeticScopeKey] {
-        var hosts = cos.includeDomains
-        var entities = cos.entities.include
-        let excludedHosts = Set(cos.excludeDomains).union(exceptions.hosts)
-        let excludedEntities = Set(cos.entities.exclude).union(exceptions.entities)
+        var hosts = cos.sites.includedDomains
+        var entities = cos.sites.includedEntities
+        let sitePatterns = cos.sites.patterns
+        let excludedHosts = Set(cos.sites.excludedDomains).union(exceptions.hosts)
+        let excludedEntities = Set(cos.sites.excludedEntities).union(exceptions.entities)
 
         let keepOnly = exceptions.onlyKeptOn
         if !keepOnly.isEmpty {
-            if hosts.isEmpty && entities.isEmpty && cos.domains.patterns.isEmpty {
+            if hosts.isEmpty && entities.isEmpty && sitePatterns.isEmpty {
                 hosts = keepOnly.sorted()
             } else {
                 hosts = hosts.filter { host in keepOnly.contains { DomainNormalizer.domain(host, matchesScope: $0) } }
@@ -741,9 +735,9 @@ public struct SafariRuleCompiler: Sendable {
             }
         }
 
-        let patterns = keepOnly.isEmpty ? Set(cos.domains.patterns.flatMap(\.urlFilters)).sorted() : []
+        let patterns = keepOnly.isEmpty ? Set(sitePatterns.flatMap(\.urlFilters)).sorted() : []
 
-        if hosts.isEmpty && entities.isEmpty && cos.domains.patterns.isEmpty {
+        if hosts.isEmpty && entities.isEmpty && sitePatterns.isEmpty {
             let unless = excludedHosts.union(excludedEntities.flatMap(\.expandedDomains))
             return [scope(frame: nil, unless: unless)]
         }
@@ -799,7 +793,7 @@ public struct SafariRuleCompiler: Sendable {
             // for every load it matches, so a widget's image on another site would otherwise bring the
             // widget's hides there. Generic hides keep no type: only a rule with no condition at all also
             // applies to frames a script writes (`about:blank`), which have no load of their own.
-            let resourceType = scope.frame == nil ? nil : [ResourceType.document.rawValue]
+            let resourceType = scope.frame == nil ? nil : ["document"]
             func emit(_ selectors: [String]) {
                 result.append(
                     SafariContentBlockerRule(

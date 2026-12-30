@@ -12,6 +12,45 @@ public struct FilterListMetadata: Equatable, Sendable {
     public var diffPath: String?
     public var diffExpiresSeconds: TimeInterval?
 
+    public init() {}
+
+    /// What the lines at the top of a list say about it. Stops at the first rule, because a list can have 80,000.
+    public init(of list: String) {
+        var text = list
+        text.makeContiguousUTF8()
+        text.withBytes { bytes in
+            var position = 0
+            for _ in 1...120 {
+                guard let range = bytes.nextLine(from: &position) else { return }
+                let line = bytes.extracting(range)
+                if line.isEmpty || Self.isHeader(line) { continue }
+                guard line.first == .exclamationMark, !line.starts(with: "!#") else { return }
+                read(String(line.extracting(1..<line.count)))
+            }
+        }
+    }
+
+    /// The line some lists begin with, such as `[Adblock Plus 2.0]` or `[uBlock Origin]`. It is no rule.
+    public static func isHeader(_ line: String) -> Bool { line.withBytes(isHeader) }
+
+    static func isHeader(_ line: Bytes) -> Bool { line.starts(with: "[Adblock") || line.starts(with: "[uBlock") }
+
+    /// The first line with a name counts.
+    private mutating func read(_ comment: String) {
+        guard let colon = comment.firstIndex(of: ":") else { return }
+        let value = comment[comment.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+        guard !value.isEmpty else { return }
+
+        switch comment[..<colon].trimmingCharacters(in: .whitespaces).lowercased() {
+        case "title": title = title ?? value
+        case "version": version = version ?? value
+        case "expires": expiresSeconds = expiresSeconds ?? Self.parseExpires(value)
+        case "diff-path": diffPath = diffPath ?? value
+        case "diff-expires": diffExpiresSeconds = diffExpiresSeconds ?? Self.parseExpires(value)
+        default: break
+        }
+    }
+
     /// Parses `! Expires: 5 days`, `! Expires: 12 hours`, `! Expires: 4d`, etc.
     public static func parseExpires(_ rawValue: String) -> TimeInterval? {
         let lower = rawValue.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)

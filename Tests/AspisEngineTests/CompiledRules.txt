@@ -770,6 +770,8 @@ left out unsupportedRegex 28
 > a.example##li:is(a:has-text(x))
 > a.example##.a:-abp-properties(top: 0)
 > a.example##.a,,.b:has-text(x)
+> a.example##svg|a
+> a.example##.a:lang("en)
 > a.example##.a:style(background: url(https://ads.example/))
 > a.example##.a:style(background: \75rl(x))
 > a.example##.a:style()
@@ -779,6 +781,7 @@ left out unsupportedRegex 28
 > a.example##^script:upward(2)
 > a.example#$#log hello
 left out htmlFilter 3
+left out invalidSelector 2
 left out unsupportedExtendedSyntax 1
 
 # Left out: redirects, policies and skips that the extension cannot do as asked

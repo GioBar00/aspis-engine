@@ -16,22 +16,17 @@ enum ContentPolicyRule {
     }
 
     static func scriptletRules(for rule: NetworkRule) -> [ScriptletRule] {
-        guard !rule.isBadFilter, rule.isAboutWholeSites, rule.resourceTypes.isEmpty, !rule.isSubdocumentRule,
-              rule.advancedModifiers.count == 1, let policy = policy(in: rule.advancedModifiers[0], isException: rule.isException),
-              let sites = rule.sites
+        guard !rule.isBadFilter, rule.isAboutWholeSites, rule.types.subtracting(.page).isEmpty,
+              rule.modifiers.count == 1, let modifier = rule.modifiers.first, modifier.kind == .contentPolicy,
+              let policy = modifier.value.flatMap({ $0.isEmpty ? nil : $0.lowercased() }) ?? (rule.isException ? "" : nil),
+              let sites = rule.namedSites
         else { return [] }
         if rule.isException {
-            return [ScriptletRule(raw: rule.raw, name: "forbid", arguments: [], isException: true, domains: sites)]
+            return [ScriptletRule(name: "forbid", arguments: [], isException: true, sites: sites)]
         }
         return forbidden(by: policy).map {
-            ScriptletRule(raw: rule.raw, name: "forbid", arguments: [$0.rawValue], isException: false, domains: sites)
+            ScriptletRule(name: "forbid", arguments: [$0.rawValue], isException: false, sites: sites)
         }
-    }
-
-    private static func policy(in modifier: String, isException: Bool) -> String? {
-        let parts = modifier.split(separator: "=", maxSplits: 1)
-        guard parts.first?.lowercased() == "csp" else { return nil }
-        return parts.count == 2 ? parts[1].lowercased() : isException ? "" : nil
     }
 
     /// Nothing if the policy forbids more than these, because half of it could break the page.
