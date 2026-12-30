@@ -37,6 +37,7 @@ extension UInt8 {
     var isASCII: Bool { self < 0x80 }
     var isDigit: Bool { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(self) }
     var isLowercaseLetter: Bool { (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(self) }
+    var isLetter: Bool { (self | 0x20).isLowercaseLetter }
 }
 
 extension Span where Element == UInt8 {

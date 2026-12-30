@@ -2,93 +2,78 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 
-/// Takes bytes one after the other: an array keeps them, a `ByteCounter` only counts.
-protocol ByteSink {
-    mutating func append(_ byte: UInt8)
-    mutating func append(contentsOf bytes: UnsafeBufferPointer<UInt8>)
-}
-
-extension [UInt8]: ByteSink {}
-
-struct ByteCounter: ByteSink {
-    private(set) var count = 0
-
-    mutating func append(_ byte: UInt8) { count += 1 }
-    mutating func append(contentsOf bytes: UnsafeBufferPointer<UInt8>) { count += bytes.count }
-}
-
 /// Writes JSON without spaces. `JSONEncoder` takes far longer for the many rules of a blocker.
-struct JSONWriter<Sink: ByteSink> {
-    private(set) var sink: Sink
+struct JSONWriter {
+    private(set) var bytes: [UInt8] = []
     /// Whether the next value or key is the first one after a bracket or a key, so that no comma comes before it.
     private var isFirst = true
 
-    init(into sink: Sink) { self.sink = sink }
+    var text: String { String(decoding: bytes, as: UTF8.self) }
 
-    mutating func object(_ fields: (inout Self) -> Void) { nest("{", "}", fields) }
+    /// Begins anew, in the memory it has.
+    mutating func clear() {
+        bytes.removeAll(keepingCapacity: true)
+        isFirst = true
+    }
 
-    mutating func array(_ elements: (inout Self) -> Void) { nest("[", "]", elements) }
+    mutating func object(_ fields: (inout Self) -> Void) { nest(.openBrace, .closeBrace, fields) }
+
+    mutating func array(_ elements: (inout Self) -> Void) { nest(.openBracket, .closeBracket, elements) }
 
     mutating func key(_ name: String) {
         string(name)
-        sink.append(UInt8(ascii: ":"))
+        bytes.append(.colon)
         isFirst = true
     }
 
-    mutating func bool(_ value: Bool) {
-        separate()
-        raw(value ? "true" : "false")
-    }
+    mutating func bool(_ value: Bool) { raw(value ? "true" : "false") }
+
+    mutating func integer(_ value: Int) { raw(String(value)) }
 
     mutating func string(_ text: String) {
         separate()
-        sink.append(UInt8(ascii: "\""))
-        var text = text
-        text.withUTF8 { bytes in
-            // Most texts have nothing to escape, so what lies between is copied as a whole.
-            var start = 0
-            for (index, byte) in bytes.enumerated() where byte < 0x20 || byte == UInt8(ascii: "\"") || byte == UInt8(ascii: "\\") {
-                sink.append(contentsOf: UnsafeBufferPointer(rebasing: bytes[start..<index]))
-                escape(byte)
-                start = index + 1
-            }
-            sink.append(contentsOf: UnsafeBufferPointer(rebasing: bytes[start...]))
+        bytes.append(.quote)
+        // Most texts have nothing to escape.
+        if text.withBytes({ $0.allSatisfy(Self.isPlain) }) {
+            bytes.append(contentsOf: text.utf8)
+        } else {
+            for byte in text.utf8 { if Self.isPlain(byte) { bytes.append(byte) } else { escape(byte) } }
         }
-        sink.append(UInt8(ascii: "\""))
+        bytes.append(.quote)
     }
+
+    /// Something that is JSON already.
+    mutating func raw(_ json: String) {
+        separate()
+        bytes.append(contentsOf: json.utf8)
+    }
+
+    private static func isPlain(_ byte: UInt8) -> Bool { byte >= 0x20 && byte != .quote && byte != .backslash }
 
     private mutating func escape(_ byte: UInt8) {
+        bytes.append(.backslash)
         switch byte {
-        case 0x08: raw("\\b")
-        case 0x09: raw("\\t")
-        case 0x0A: raw("\\n")
-        case 0x0C: raw("\\f")
-        case 0x0D: raw("\\r")
-        case ..<0x20:
-            raw(byte < 0x10 ? "\\u000" : "\\u001")
-            let digit = byte & 0xF
-            sink.append(digit < 10 ? UInt8(ascii: "0") + digit : UInt8(ascii: "a") + digit - 10)
-        default:
-            sink.append(UInt8(ascii: "\\"))
-            sink.append(byte)
+        case 0x08: bytes.append(UInt8(ascii: "b"))
+        case 0x09: bytes.append(UInt8(ascii: "t"))
+        case 0x0A: bytes.append(UInt8(ascii: "n"))
+        case 0x0C: bytes.append(UInt8(ascii: "f"))
+        case 0x0D: bytes.append(UInt8(ascii: "r"))
+        case ..<0x20: bytes.append(contentsOf: ((byte < 0x10 ? "u000" : "u00") + String(byte, radix: 16)).utf8)
+        default: bytes.append(byte)
         }
     }
 
-    private mutating func nest(_ open: StaticString, _ close: StaticString, _ content: (inout Self) -> Void) {
+    private mutating func nest(_ open: UInt8, _ close: UInt8, _ content: (inout Self) -> Void) {
         separate()
-        raw(open)
+        bytes.append(open)
         isFirst = true
         content(&self)
-        raw(close)
+        bytes.append(close)
         isFirst = false
     }
 
     private mutating func separate() {
-        if !isFirst { sink.append(UInt8(ascii: ",")) }
+        if !isFirst { bytes.append(.comma) }
         isFirst = false
-    }
-
-    private mutating func raw(_ text: StaticString) {
-        text.withUTF8Buffer { sink.append(contentsOf: $0) }
     }
 }

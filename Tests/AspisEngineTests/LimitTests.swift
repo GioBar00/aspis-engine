@@ -32,7 +32,7 @@ struct LimitTests {
             ),
             action: .init(type: .cssDisplayNone, selector: #"a[href="/x"] > 日本"#)
         )
-        #expect(try JSONDecoder().decode([SafariContentBlockerRule].self, from: CompiledSlotPayload.encoded([odd, .inertSentinel])) == [odd, .inertSentinel])
+        #expect(try JSONDecoder().decode([SafariContentBlockerRule].self, from: CompiledSlotPayload(slot: .custom, rules: [odd, .inertSentinel]).jsonData) == [odd, .inertSentinel])
     }
 
     @Test("What does not fit goes to the other blockers, and what fits nowhere is counted, but is never an exception or a pause", arguments: [
