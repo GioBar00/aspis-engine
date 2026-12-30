@@ -34,7 +34,7 @@ struct HostileListTests {
 
     @Test("A list cannot ask for updates without end, or for none", arguments: [("5 days", 432_000), ("nan", nil), ("-5 days", nil)] as [(String, TimeInterval?)])
     func expiry(value: String, seconds: TimeInterval?) {
-        #expect(FilterPreprocessor.extractMetadata(from: "! Title: x\n! Expires: \(value)").expiresSeconds == seconds)
+        #expect(FilterListMetadata(of: "! Title: x\n! Expires: \(value)").expiresSeconds == seconds)
     }
 
     @Test("Text from a list's header never reaches the JavaScript of a snapshot")

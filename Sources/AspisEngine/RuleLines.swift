@@ -36,124 +36,91 @@ public struct PreprocessorEnvironment: Equatable, Sendable {
     }
 }
 
-/// Evaluates uBlock Origin `!#if` / `!#else` / `!#endif` directives and extracts header metadata.
-public struct FilterPreprocessor: Sendable {
-    public struct Result: Sendable {
-        public let lines: [String]
-        public let isAdblockHeader: Bool
-    }
+/// The rules of a list, one in each line: without comments, and without what `!#if`, `!#else` and `!#endif` leave out here.
+struct RuleLines: Sendable {
+    let text: String
+    /// Where each rule is in the bytes of the text, without the white space around it.
+    let ranges: [Range<Int>]
+    /// Whether the list begins with `[Adblock Plus 2.0]` or the like.
+    let hasHeader: Bool
 
-    private struct BranchState {
-        let parentActive: Bool
-        let conditionMatched: Bool
-        var inElse: Bool
-
-        var isActive: Bool {
-            parentActive && (inElse ? !conditionMatched : conditionMatched)
-        }
-    }
-
-    public var environment: PreprocessorEnvironment = .currentPlatformSafari
-
-    /// The line some lists begin with, such as `[Adblock Plus 2.0]` or `[uBlock Origin]`. It is no rule.
-    public static func isHeader(_ line: String) -> Bool { line.hasPrefix("[Adblock") || line.hasPrefix("[uBlock") }
-
-    /// What the lines at the top of a list say about it. Stops at the first rule, because a list can have 80,000.
-    public static func extractMetadata(from rawText: String) -> FilterListMetadata {
-        var metadata = FilterListMetadata()
-        for line in TrimmedLines(rawText).prefix(120) where !line.isEmpty && !isHeader(line) {
-            guard line.hasPrefix("!"), !line.hasPrefix("!#") else { break }
-            parseHeaderField(line, into: &metadata)
-        }
-        return metadata
-    }
-
-    public func process(_ rawText: String) -> Result {
-        var activeLines: [String] = []
-        var stack: [BranchState] = []
-
-        var inHeader = true
-        var isAdblockHeader = false
-
-        for line in TrimmedLines(rawText) {
-            if line.hasPrefix("!#") {
-                handleDirective(line, stack: &stack)
-                continue
-            }
-
-            guard stack.last?.isActive ?? true else { continue }
-
-            if inHeader {
-                if Self.isHeader(line) {
-                    isAdblockHeader = true
-                    continue
+    init(of list: String, environment: PreprocessorEnvironment) {
+        var text = list
+        // One from Foundation would be copied each time its bytes are needed.
+        text.makeContiguousUTF8()
+        var ranges: [Range<Int>] = []
+        var hasHeader = false
+        var branches = ConditionStack(environment: environment)
+        text.withBytes { bytes in
+            var position = 0
+            while let range = bytes.nextLine(from: &position) {
+                let line = bytes.extracting(range)
+                if line.first == .exclamationMark {
+                    if line.starts(with: "!#") { branches.handle(String(line.extracting(2..<line.count))) }
+                } else if !line.isEmpty, branches.isActive {
+                    if FilterListMetadata.isHeader(line) {
+                        hasHeader = hasHeader || ranges.isEmpty
+                    } else {
+                        ranges.append(range)
+                    }
                 }
-                if line.isEmpty || line.hasPrefix("!") { continue }
-                inHeader = false
-            }
-
-            activeLines.append(line)
-        }
-
-        return Result(lines: activeLines, isAdblockHeader: isAdblockHeader)
-    }
-
-    private func handleDirective(_ directive: String, stack: inout [BranchState]) {
-        let body = directive.dropFirst(2) // strip "!#"
-        if let expr = stripKeyword("if", from: body) {
-            let parentActive = stack.last?.isActive ?? true
-            let matched = parentActive ? evaluateExpression(expr) : false
-            stack.append(BranchState(parentActive: parentActive, conditionMatched: matched, inElse: false))
-        } else if isStandaloneKeyword("else", in: body) {
-            guard !stack.isEmpty else { return }
-            stack[stack.count - 1].inElse = true
-        } else if isStandaloneKeyword("endif", in: body) {
-            if !stack.isEmpty {
-                stack.removeLast()
             }
         }
+        self.text = text
+        self.ranges = ranges
+        self.hasHeader = hasHeader
+    }
+}
+
+extension Span where Element == UInt8 {
+    /// The line that begins here, without the white space around it. As in uBlock Origin, it ends with a line feed, a carriage return or both.
+    func nextLine(from position: inout Int) -> Range<Int>? {
+        guard position < count else { return nil }
+        let start = position
+        let end = firstIndex(from: start) { $0 == .lineFeed || $0 == .carriageReturn } ?? count
+        position = end + (has("\r\n", at: end) ? 2 : 1)
+        return trimmed(start..<end)
+    }
+}
+
+/// Follows the conditions of a list, which can be in one another.
+private struct ConditionStack {
+    private struct Branch {
+        let isParentActive: Bool
+        let isMatched: Bool
+        var isInElse = false
+
+        var isActive: Bool { isParentActive && isMatched != isInElse }
     }
 
-    /// Matches `<keyword><whitespace><rest>` (handling both spaces and tabs).
-    private func stripKeyword(_ keyword: String, from body: Substring) -> String? {
-        guard body.hasPrefix(keyword) else { return nil }
-        let after = body.dropFirst(keyword.count)
-        guard let first = after.first, first.isWhitespace else { return nil }
-        return after.trimmingCharacters(in: .whitespaces)
-    }
+    let environment: PreprocessorEnvironment
+    private var branches: [Branch] = []
 
-    private func isStandaloneKeyword(_ keyword: String, in body: Substring) -> Bool {
-        guard body.hasPrefix(keyword) else { return false }
-        let after = body.dropFirst(keyword.count)
-        return after.isEmpty || after.first?.isWhitespace == true
-    }
+    init(environment: PreprocessorEnvironment) { self.environment = environment }
 
-    private static func parseHeaderField(_ line: String, into metadata: inout FilterListMetadata) {
-        let body = line.dropFirst().trimmingCharacters(in: .whitespaces)
-        guard let colon = body.firstIndex(of: ":") else { return }
-        let key = body[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
-        let value = body[body.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-        guard !value.isEmpty else { return }
+    /// Whether the rules here count.
+    var isActive: Bool { branches.last?.isActive ?? true }
 
-        switch key {
-        case "title":
-            metadata.title = metadata.title ?? value
-        case "version":
-            metadata.version = metadata.version ?? value
-        case "expires":
-            metadata.expiresSeconds = metadata.expiresSeconds ?? FilterListMetadata.parseExpires(value)
-        case "diff-path":
-            metadata.diffPath = metadata.diffPath ?? value
-        case "diff-expires":
-            metadata.diffExpiresSeconds = metadata.diffExpiresSeconds ?? FilterListMetadata.parseExpires(value)
+    /// - Parameter directive: What follows `!#`.
+    mutating func handle(_ directive: String) {
+        let words = directive.split(maxSplits: 1, whereSeparator: \.isWhitespace)
+        switch directive.first?.isWhitespace == true ? nil : words.first {
+        case "if" where words.count == 2:
+            branches.append(Branch(isParentActive: isActive, isMatched: isActive && environment.evaluate(String(words[1]))))
+        case "else" where !branches.isEmpty:
+            branches[branches.count - 1].isInElse = true
+        case "endif":
+            _ = branches.popLast()
         default:
             break
         }
     }
+}
 
+extension PreprocessorEnvironment {
     /// Evaluates simple boolean expressions with `!`, `&&`, `||`, and parentheses. One with hundreds of parts is no real one, and could be
     /// nested so deep that it ends the app.
-    func evaluateExpression(_ expression: String) -> Bool {
+    func evaluate(_ expression: String) -> Bool {
         let tokens = tokenize(expression)
         guard (1...100).contains(tokens.count) else { return false }
         var index = 0
@@ -255,7 +222,7 @@ public struct FilterPreprocessor: Sendable {
             index += 1
             if name == "true" { return true }
             if name == "false" { return false }
-            return environment.tokens.contains(name)
+            return self.tokens.contains(name)
         default:
             index += 1
             return false

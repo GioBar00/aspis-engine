@@ -693,14 +693,15 @@ dns blocks ublock.example
 ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?phone\\.example[:/?#]"}}
 dns blocks phone.example
 
-# Left out: rules whose only websites cannot be read, or they would hold on all
+# Left out: rules whose only websites cannot be read (one has a no-break space in it), or they would hold on all
 > ||a.example^$domain=..bad
 > ||a.example^$script,domain=a b.example
 > *$script,domain=site.example>>
 > ..bad##.ad
+> a. example##.ad
 > ..bad##.ad:has-text(x)
 > ..bad##+js(set, ads, false)
-left out unsupportedDomainConstraint 4
+left out unsupportedDomainConstraint 5
 
 # Left out: options that Aspis does not know or cannot follow
 > ||a.example^$strict3p
@@ -770,6 +771,8 @@ left out unsupportedRegex 28
 > a.example##li:is(a:has-text(x))
 > a.example##.a:-abp-properties(top: 0)
 > a.example##.a,,.b:has-text(x)
+> a.example##svg|a
+> a.example##.a:lang("en)
 > a.example##.a:style(background: url(https://ads.example/))
 > a.example##.a:style(background: \75rl(x))
 > a.example##.a:style()
@@ -779,6 +782,7 @@ left out unsupportedRegex 28
 > a.example##^script:upward(2)
 > a.example#$#log hello
 left out htmlFilter 3
+left out invalidSelector 2
 left out unsupportedExtendedSyntax 1
 
 # Left out: redirects, policies and skips that the extension cannot do as asked

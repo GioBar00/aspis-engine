@@ -51,8 +51,8 @@ extension ClickRule {
     /// Also keeps empty parts, which are mistakes.
     private static func splitAtCommas(_ text: String) -> [String] {
         var nesting = SelectorNesting()
-        return text.split(omittingEmptySubsequences: false) { nesting.isAtTopLevel($0) && $0 == "," }
-            .map { $0.trimmingCharacters(in: .whitespaces) }
+        return text.utf8.split(omittingEmptySubsequences: false) { nesting.isAtTopLevel($0) && $0 == .comma }
+            .map { Substring($0).trimmingCharacters(in: .whitespaces) }
     }
 }
 

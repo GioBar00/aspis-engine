@@ -111,8 +111,8 @@ public struct WebExtensionCompiler: Sendable {
         let badFilters = BadFilters(parsedLists)
         var exemptSites: Set<String> = []
         for rule in parsedLists.lazy.flatMap(\.networkRules) where rule.isPageException && !rule.isBadFilter {
-            if !rule.isRegex, rule.loadType == nil, rule.domains == DomainConstraints(),
-               rule.advancedModifiers.isEmpty, !badFilters.cancels(rule),
+            if !rule.isRegex, rule.loadType == nil, rule.sites == .everywhere,
+               rule.modifiers.isEmpty, !badFilters.cancels(rule),
                let pureDomain = WebKitRegexTranslator.extractPureDomain(from: rule.pattern)
             {
                 exemptSites.insert(pureDomain)
@@ -133,15 +133,16 @@ public struct WebExtensionCompiler: Sendable {
         }
         var scriptletExceptions: Set<ScriptletException> = []
         let scriptletRules = parsedLists.map { list in
-            list.scriptletRules + list.networkRules.filter { !$0.advancedModifiers.isEmpty && !badFilters.cancels($0) }.flatMap(\.scriptletRules)
+            list.scriptletRules + list.networkRules.filter { !$0.modifiers.isEmpty && !badFilters.cancels($0) }.flatMap(\.scriptletRules)
         }
         for rule in scriptletRules.lazy.joined() where rule.isException {
-            if rule.widensInExtension { continue }
+            if rule.sites.widensInExtension { continue }
             // `~bad.com#@#+js(…)` leaves bad.com out of the exception. Not supported, so the scriptlet stays on.
-            if rule.includeKeys.isEmpty && !rule.excludeKeys.isEmpty { continue }
+            let names = rule.sites.includedKeys
+            if names.isEmpty && !rule.sites.excluded.isEmpty { continue }
             let scriptlet = AuditedScriptlet.resolve(rule.name)
             guard rule.name.isEmpty || scriptlet != nil else { continue }
-            for domain in rule.includeKeys.isEmpty ? [""] : rule.includeKeys {
+            for domain in names.isEmpty ? [""] : names {
                 scriptletExceptions.insert(
                     ScriptletException(domain: domain, scriptlet: scriptlet, args: rule.name.isEmpty ? [] : rule.arguments)
                 )
@@ -164,7 +165,7 @@ public struct WebExtensionCompiler: Sendable {
                     unsupportedScriptletCount += 1
                     continue
                 }
-                if rule.widensInExtension { continue }
+                if rule.sites.widensInExtension { continue }
 
                 // The sites without this rule: page-wide `@@||example.com^$document`, and matching `#@#+js()`.
                 let exceptions = [nil, resolved].flatMap { exceptionsByScriptlet[$0] ?? [] }.filter { $0.args.isEmpty || $0.args == rule.arguments }
@@ -174,11 +175,11 @@ public struct WebExtensionCompiler: Sendable {
                 let click = resolved.runsInPage ? nil : ClickRule(arguments: rule.arguments)
 
                 // For safety and performance, scriptlets must be scoped to at least one site.
-                for domain in rule.includeKeys {
+                for domain in rule.sites.includedKeys {
                     // An exception for a site also holds below it
                     // (e.g., `example.com#@#+js()` suppresses `sub.example.com##+js(...)`)
                     if exceptedSites.contains(where: { scopes.isKey(domain, within: $0) }) { continue }
-                    let excluded = Set(rule.excludeKeys).union(exceptedSites.filter { scopes.key($0, narrows: domain) })
+                    let excluded = Set(rule.sites.excludedKeys).union(exceptedSites.filter { scopes.key($0, narrows: domain) })
                     let excludedDomains = excluded.isEmpty ? nil : excluded.sorted()
                     if var click {
                         click.excludedDomains = excludedDomains
@@ -198,13 +199,13 @@ public struct WebExtensionCompiler: Sendable {
         var negatedProceduralExceptionsBySelector: [String: Set<String>] = [:]
         var globalProceduralExceptions: Set<String> = []
         for rule in parsedLists.lazy.flatMap(\.proceduralRules) where rule.isException {
-            if rule.widensInExtension { continue }
-            if !rule.includeKeys.isEmpty {
-                proceduralExceptionsBySelector[rule.selector, default: []].formUnion(rule.includeKeys)
-            } else if rule.excludeKeys.isEmpty {
+            if rule.sites.widensInExtension { continue }
+            if !rule.sites.includedKeys.isEmpty {
+                proceduralExceptionsBySelector[rule.selector, default: []].formUnion(rule.sites.includedKeys)
+            } else if rule.sites.excludedKeys.isEmpty {
                 globalProceduralExceptions.insert(rule.selector)
             } else {
-                negatedProceduralExceptionsBySelector[rule.selector, default: []].formUnion(rule.excludeKeys)
+                negatedProceduralExceptionsBySelector[rule.selector, default: []].formUnion(rule.sites.excludedKeys)
             }
         }
 
@@ -217,7 +218,7 @@ public struct WebExtensionCompiler: Sendable {
         var seenGlobalProc: Set<CompiledProceduralRule> = []
 
         for rule in parsedLists.lazy.flatMap(\.proceduralRules) where !rule.isException {
-            if rule.widensInExtension { continue }
+            if rule.sites.widensInExtension { continue }
             if globalProceduralExceptions.contains(rule.selector) { continue }
             guard let chains = ProceduralSelectorParser.chains(of: rule.selector) else { continue }
             func compiled(excluding domains: Set<String>) -> [CompiledProceduralRule] {
@@ -231,7 +232,7 @@ public struct WebExtensionCompiler: Sendable {
                 }
             }
 
-            var includes = rule.includeKeys
+            var includes = rule.sites.includedKeys
             if let keepOnly = negatedProceduralExceptionsBySelector[rule.selector] {
                 if includes.isEmpty {
                     includes = keepOnly.sorted()
@@ -241,7 +242,7 @@ public struct WebExtensionCompiler: Sendable {
                 }
             }
 
-            let excluded = Set(rule.excludeKeys)
+            let excluded = Set(rule.sites.excludedKeys)
                 .union(proceduralExceptionsBySelector[rule.selector] ?? [])
                 .union(exemptSites)
 
@@ -275,7 +276,7 @@ public struct WebExtensionCompiler: Sendable {
 
         // 5. Tracking pages to skip (`$urlskip`), which only a trusted list may name: another one could send people anywhere
         let skipRules = parsedLists.lazy.filter { trustedListIDs.contains($0.listID) }.flatMap(\.networkRules)
-            .filter { !$0.advancedModifiers.isEmpty && !badFilters.cancels($0) }.compactMap(SkipRule.init)
+            .filter { !$0.modifiers.isEmpty && !badFilters.cancels($0) }.compactMap(SkipRule.init)
 
         return WebExtensionRuleBundle(
             scriptletsByDomain: scriptlets.rules,

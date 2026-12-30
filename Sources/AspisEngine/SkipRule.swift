@@ -18,19 +18,17 @@ public struct SkipRule: Codable, Equatable, Sendable, Hashable {
 extension SkipRule {
     /// Nil for any other rule, and for what the extension could not do as the rule asks.
     init?(_ rule: NetworkRule) {
-        guard !rule.isBadFilter, rule.includeKeys.isEmpty, rule.excludeKeys.isEmpty, !rule.hasUnsupportedIncludeDomains,
-              rule.resourceTypes.isEmpty, rule.excludedResourceTypes.isEmpty, !rule.isSubdocumentRule, !rule.isExcludedDocumentRule,
+        guard !rule.isBadFilter, rule.sites == .everywhere, rule.types.subtracting(.page).isEmpty, rule.excludedTypes.subtracting(.frame).isEmpty,
               let address = rule.expressionForJavaScript
         else { return nil }
         var steps: [String]?
         var websites: [String]?
-        for modifier in rule.advancedModifiers {
-            let parts = modifier.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-            switch parts[0].lowercased() {
-            case "urlskip":
-                steps = parts.count == 2 ? parts[1].split(separator: " ").map(String.init) : []
-            case "to" where parts.count == 2 && !parts[1].contains("~"):
-                websites = parts[1].lowercased().split(separator: "|").map(String.init)
+        for modifier in rule.modifiers {
+            switch modifier.kind {
+            case .urlSkip:
+                steps = modifier.words(separator: " ")
+            case .to where modifier.value?.contains("~") == false:
+                websites = modifier.words(separator: "|").map { $0.lowercased() }
             default:
                 return nil
             }

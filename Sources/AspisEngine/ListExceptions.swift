@@ -4,16 +4,16 @@
 
 /// The rules that `$badfilter` rules cancel, in whichever list they are.
 struct BadFilters {
-    private var keys: Set<String> = []
+    private var keys: Set<NetworkRule> = []
     private var patterns: Set<String> = []
     /// Domains whose whole block is cancelled, which also takes them out of hosts lists.
     private(set) var domains: Set<String> = []
 
     init(_ lists: [ParsedFilterList]) {
         for rule in lists.lazy.flatMap(\.networkRules) where rule.isBadFilter {
-            keys.insert(rule.badFilterMatchKey)
+            keys.insert(rule.badFilterKey)
             patterns.insert(rule.pattern.lowercased())
-            if !rule.isException, !rule.isDocumentRule, let domain = rule.unconditionalDomain {
+            if !rule.isException, !rule.types.contains(.page), let domain = rule.unconditionalDomain {
                 domains.insert(domain)
             }
         }
@@ -21,7 +21,7 @@ struct BadFilters {
 
     func cancels(_ rule: NetworkRule) -> Bool {
         // The key takes long to build, and few rules share their pattern with a `$badfilter` rule.
-        patterns.contains(rule.pattern.lowercased()) && keys.contains(rule.badFilterMatchKey)
+        patterns.contains(rule.pattern.lowercased()) && keys.contains(rule.badFilterKey)
     }
 }
 

@@ -15,22 +15,16 @@ struct RequestHosts: Equatable, Sendable {
     init() {}
 
     /// `nil` when the modifiers hold anything else, or a host Aspis cannot express.
-    init?(modifiers: [String]) {
+    init?(modifiers: [Modifier]) {
         guard !modifiers.isEmpty else { return nil }
         for modifier in modifiers {
-            guard let equals = modifier.firstIndex(of: "=") else { return nil }
-            let isDenyAllow: Bool
-            switch modifier[..<equals].lowercased() {
-            case "to": isDenyAllow = false
-            case "denyallow": isDenyAllow = true
-            default: return nil
-            }
-            for token in modifier[modifier.index(after: equals)...].split(separator: "|", omittingEmptySubsequences: false) {
+            guard modifier.kind == .to || modifier.kind == .denyAllow, let value = modifier.value else { return nil }
+            for token in value.split(separator: "|", omittingEmptySubsequences: false) {
                 let isNegated = token.hasPrefix("~")
                 let name = String(isNegated ? token.dropFirst() : token)
-                if isDenyAllow || isNegated {
+                if isNegated || modifier.kind == .denyAllow {
                     // An entity has no complete list of hosts, so leaving one out would block some of them.
-                    guard !(isDenyAllow && isNegated), let host = DomainNormalizer.ruleScope(name) else { return nil }
+                    guard !(isNegated && modifier.kind == .denyAllow), let host = DomainNormalizer.ruleScope(name) else { return nil }
                     exclude.append(host)
                 } else if let entity = EntityDomain(token: name) {
                     includeEntities.append(entity)

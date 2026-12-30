@@ -18,21 +18,21 @@ extension WebExtensionCompiler {
         var domainExemptParams: [String: Set<String>] = [:]  // param -> exempted request/initiator domains
 
         func applies(_ rule: NetworkRule) -> Bool {
-            !rule.advancedModifiers.isEmpty && !rule.isBadFilter && !rule.isRegex && !rule.hasUnsafeDomainWidening
+            !rule.modifiers.isEmpty && !rule.isBadFilter && !rule.isRegex && !rule.sites.widensWithoutOthers
                 && !badFilters.cancels(rule)
         }
         func filter(of rule: NetworkRule) -> String { rule.pattern.isEmpty ? "*" : rule.pattern }
 
         for rule in parsedLists.lazy.flatMap(\.networkRules) where rule.isException && applies(rule) {
-            for mod in rule.advancedModifiers {
-                guard mod.lowercased() == "removeparam" || removedParam(in: mod) != nil else { continue }
-                let param = removedParam(in: mod) ?? "*"
+            let domains = rule.sites.includedDomains
+            for modifier in rule.modifiers where modifier.kind == .removeParam {
+                guard let param = modifier.value == nil ? "*" : removedParam(in: modifier) else { continue }
                 let isForEveryParam = param == "*"
-                if !rule.includeDomains.isEmpty && !isForEveryParam {
-                    domainExemptParams[param, default: []].formUnion(rule.includeDomains)
+                if !domains.isEmpty && !isForEveryParam {
+                    domainExemptParams[param, default: []].formUnion(domains)
                     continue
                 }
-                if rule.includeDomains.isEmpty {
+                if domains.isEmpty {
                     if filter(of: rule) == "*" && !isForEveryParam { globalExemptParams.insert(param) }
                     patternExemptParams[filter(of: rule), default: []].insert(param)
                 }
@@ -96,7 +96,7 @@ extension WebExtensionCompiler {
             let filter = filter(of: rule)
             // WebKit does not block a frame that a redirect rule matched first, so with a rule for every
             // address an advert's frame would get through as soon as its address holds `gclid=`.
-            let isForEveryAddress = filter == "*" && hosts.include.isEmpty && hosts.includeEntities.isEmpty && rule.includeDomains.isEmpty && !rule.hasUnsupportedIncludeDomains
+            let isForEveryAddress = filter == "*" && hosts.include.isEmpty && hosts.includeEntities.isEmpty && rule.sites.included.isEmpty
             var dnrTypes = resolveDNRResourceTypes(for: rule)
             if isForEveryAddress { dnrTypes.removeAll { $0 == "sub_frame" } }
             // `$to=site.com` is the pattern `||site.com^`. Together with another pattern, `declarativeNetRequest` cannot express it.
@@ -111,7 +111,7 @@ extension WebExtensionCompiler {
             case nil: nil
             }
 
-            for param in rule.advancedModifiers.compactMap(removedParam) {
+            for param in rule.modifiers.compactMap(removedParam) {
                 // Skip if cancelled globally or on the exact same urlFilter
                 if globalExemptParams.contains(param) { continue }
                 if let exempt = patternExemptParams[filter], exempt.contains("*") || exempt.contains(param) { continue }
@@ -121,8 +121,8 @@ extension WebExtensionCompiler {
                 for urlFilter in filters.flatMap({ Self.urlFilters(matching: $0, withParam: param) }) {
                     let key = RemoveParamBucketKey(
                         urlFilter: urlFilter,
-                        initiatorDomains: rule.includeDomains.sorted(),
-                        excludedInitiatorDomains: excludedRequests.union(rule.excludeDomains).sorted(),
+                        initiatorDomains: rule.sites.includedDomains.sorted(),
+                        excludedInitiatorDomains: excludedRequests.union(rule.sites.excludedDomains).sorted(),
                         excludedRequestDomains: excludedRequests.union(hosts.exclude).sorted(),
                         domainType: domainType,
                         resourceTypes: dnrTypes
@@ -160,7 +160,7 @@ extension WebExtensionCompiler {
 
     /// The hosts in `$to=` and `$denyallow=`, or nil if the rule has more options than these and `$removeparam=`.
     private static func requestHosts(of rule: NetworkRule) -> RequestHosts? {
-        let others = rule.advancedModifiers.filter { !$0.lowercased().hasPrefix("removeparam=") }
+        let others = rule.modifiers.filter { $0.kind != .removeParam || $0.value == nil }
         return others.isEmpty ? RequestHosts() : RequestHosts(modifiers: others)
     }
 
@@ -183,10 +183,9 @@ extension WebExtensionCompiler {
     }
 
     /// The name in `removeparam=name`, or `nil` for anything Aspis cannot remove, such as a regular expression.
-    private func removedParam(in modifier: String) -> String? {
-        guard modifier.lowercased().hasPrefix("removeparam=") else { return nil }
-        let param = modifier.dropFirst("removeparam=".count).trimmingCharacters(in: .whitespaces)
-        return isValidStaticQueryParam(param) ? param : nil
+    private func removedParam(in modifier: Modifier) -> String? {
+        guard modifier.kind == .removeParam, let param = modifier.value?.trimmingCharacters(in: .whitespaces), isValidStaticQueryParam(param) else { return nil }
+        return param
     }
 
     private func isValidStaticQueryParam(_ param: String) -> Bool {
@@ -205,46 +204,16 @@ extension WebExtensionCompiler {
         return WebKitRegexTranslator.isPrintableASCII(filter)
     }
 
-    /// Maps uBO `NetworkRule` resource-type constraints to MV3 `declarativeNetRequest` resource types.
+    /// The names of these types in `declarativeNetRequest`. A popup is a page there.
+    private static let resourceTypeNames: [(type: ResourceTypes, name: String)] = [
+        (.font, "font"), (.image, "image"), ([.page, .popup], "main_frame"), (.media, "media"), (.other, "other"), (.ping, "ping"), (.script, "script"),
+        (.styleSheet, "stylesheet"), (.frame, "sub_frame"), (.websocket, "websocket"), (.fetch, "xmlhttprequest")
+    ]
+
     private func resolveDNRResourceTypes(for rule: NetworkRule) -> [String] {
-        let allDNRTypes: Set<String> = [
-            "main_frame", "sub_frame", "script", "image", "stylesheet",
-            "font", "xmlhttprequest", "media", "ping", "websocket", "other"
-        ]
-
-        func mapToDNR(_ type: ResourceType) -> [String] {
-            switch type {
-            case .document: ["main_frame", "sub_frame"]
-            case .script: ["script"]
-            case .image, .svgDocument: ["image"]
-            case .styleSheet: ["stylesheet"]
-            case .font: ["font"]
-            case .fetch, .raw: ["xmlhttprequest"]
-            case .media: ["media"]
-            case .ping: ["ping"]
-            case .websocket: ["websocket"]
-            case .popup: ["main_frame"]
-            case .other: ["other"]
-            }
-        }
-
-        var included: Set<String> = []
-        if rule.isDocumentRule { included.insert("main_frame") }
-        if rule.isSubdocumentRule { included.insert("sub_frame") }
-        for t in rule.resourceTypes {
-            included.formUnion(mapToDNR(t))
-        }
-
-        var excluded: Set<String> = []
-        if rule.isExcludedDocumentRule { excluded.insert("main_frame") }
-        if rule.isExcludedSubdocumentRule { excluded.insert("sub_frame") }
-        for t in rule.excludedResourceTypes {
-            excluded.formUnion(mapToDNR(t))
-        }
-
-        if !included.isEmpty { return included.subtracting(excluded).sorted() }
-        if !excluded.isEmpty { return allDNRTypes.subtracting(excluded).sorted() }
-        // Default for `$removeparam` with no explicit resource type: navigation frames (`main_frame`, `sub_frame`)
-        return ["main_frame", "sub_frame"]
+        let names = Self.resourceTypeNames.filter { rule.excludedTypes.isDisjoint(with: $0.type) }
+        if !rule.types.isEmpty { return names.filter { !rule.types.isDisjoint(with: $0.type) }.map(\.name) }
+        // A rule that says nothing about types is for pages and frames.
+        return rule.excludedTypes.isEmpty ? ["main_frame", "sub_frame"] : names.map(\.name)
     }
 }

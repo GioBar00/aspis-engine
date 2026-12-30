@@ -9,7 +9,7 @@ import Foundation
 public enum DomainNormalizer {
     /// Endings of files, not of websites: a line `ad.js` in a list is not a name.
     /// Prevents bare ABP URL-substring rules like `ad.js` or `pixel.png` from ever being
-    /// misclassified as `HostRule` domain entries.
+    /// taken for the name of a website.
     private static let nonTLDFileExtensions: Set<String> = [
         "js", "mjs", "cjs", "css", "scss", "less", "map",
         "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "ico", "bmp", "tiff",
@@ -53,6 +53,32 @@ public enum DomainNormalizer {
         return String(value.prefix { !"/?#".contains($0) })
     }
 
+    /// Whether this is a name as `normalizeDomain` gives it. Nearly every name in a list is one already.
+    static func isNormalized(_ name: Bytes) -> Bool {
+        guard name.count <= 253 else { return false }
+        var labelStart = 0
+        var labels = 1
+        var hasLetter = false
+        for index in name.indices {
+            let byte = name[index]
+            if byte == .dot {
+                guard index > labelStart, index - labelStart <= 63, name[index - 1] != .hyphen else { return false }
+                labelStart = index + 1
+                labels += 1
+                hasLetter = false
+            } else if byte == .hyphen {
+                guard index > labelStart else { return false }
+                hasLetter = true
+            } else if byte.isLowercaseLetter {
+                hasLetter = true
+            } else if !byte.isDigit {
+                return false
+            }
+        }
+        // No name ends in a number or in a single letter.
+        return labels > 1 && hasLetter && name.last != .hyphen && (2...63).contains(name.count - labelStart)
+    }
+
     /// Normalizes and validates a hostname/domain into lowercase ASCII (with RFC 3492 Punycode
     /// encoding for non-ASCII IDN labels).
     ///
@@ -64,6 +90,7 @@ public enum DomainNormalizer {
         stripSchemeAndPath: Bool = false,
         allowIPv4: Bool = false
     ) -> String? {
+        if raw.withBytes(isNormalized) { return raw }
         var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return nil }
 
@@ -182,8 +209,9 @@ public enum DomainNormalizer {
     /// Encodes a single lowercased non-ASCII DNS label into an RFC 3492 ACE label (`xn--...`).
     /// Returns `nil` if the label is empty, contains invalid control characters, or exceeds 63 ASCII bytes.
     public static func punycodeEncodeLabel(_ label: String) -> String? {
+        // A no-break space is not ASCII either, but no part of a name.
+        guard !label.isEmpty, !label.unicodeScalars.contains(where: \.properties.isWhitespace) else { return nil }
         let scalars = label.unicodeScalars.map(\.value)
-        guard !scalars.isEmpty else { return nil }
 
         let base = 36
         let tmin = 1
