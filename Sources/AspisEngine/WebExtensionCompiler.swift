@@ -154,6 +154,7 @@ public struct WebExtensionCompiler: Sendable {
         var unsupportedScriptletCount = 0
 
         // `#@#+js()` switches every scriptlet off, and then none counts as unsupported.
+        let exceptionsByScriptlet = Dictionary(grouping: scriptletExceptions, by: \.scriptlet)
         let allScriptletsAreOff = scriptletExceptions.contains(ScriptletException(domain: "", scriptlet: nil, args: []))
         for (list, rules) in allScriptletsAreOff ? [] : Array(zip(parsedLists, scriptletRules)) {
             let isTrustedList = trustedListIDs.contains(list.listID)
@@ -166,9 +167,7 @@ public struct WebExtensionCompiler: Sendable {
                 if rule.widensInExtension { continue }
 
                 // The sites without this rule: page-wide `@@||example.com^$document`, and matching `#@#+js()`.
-                let exceptions = scriptletExceptions.filter {
-                    ($0.scriptlet == nil || $0.scriptlet == resolved) && ($0.args.isEmpty || $0.args == rule.arguments)
-                }
+                let exceptions = [nil, resolved].flatMap { exceptionsByScriptlet[$0] ?? [] }.filter { $0.args.isEmpty || $0.args == rule.arguments }
                 if exceptions.contains(where: \.domain.isEmpty) { continue }
                 let exceptedSites = exemptSites.union(exceptions.map(\.domain))
 

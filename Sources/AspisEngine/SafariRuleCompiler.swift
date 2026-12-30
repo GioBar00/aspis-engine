@@ -221,6 +221,7 @@ public struct SafariRuleCompiler: Sendable {
         for rule in parsedLists.lazy.flatMap(\.scriptletRules) where rule.name == "trusted-click-element" && !rule.isException {
             specificHideHosts.formUnion(rule.expandedIncludeDomains.filter { $0.hasPrefix("consent.") })
         }
+        let sitesWithoutHides = SiteIndex(specificHideHosts)
 
         let (cosmeticExceptions, unsupportedExceptions) = cosmeticExceptions(in: parsedLists)
         skip(.unsupportedDomainConstraint, count: unsupportedExceptions)
@@ -287,12 +288,12 @@ public struct SafariRuleCompiler: Sendable {
 
             // 2c. Declarative cosmetic rules (strictly validated + scoped + grouped for chunking)
             let cosmeticRules = list.cosmeticRules.filter { !$0.isException }
-            let cosmeticOutcomes = cosmeticRules.concurrentMap(chunk: 256) { [specificHideHosts] cos -> CosmeticOutcome in
+            let cosmeticOutcomes = cosmeticRules.concurrentMap(chunk: 256) { cos -> CosmeticOutcome in
                 if cos.widensInSafari { return .skipped(.unsupportedDomainConstraint) }
                 let exceptions = cosmeticExceptions[cos.selector] ?? .init()
                 if exceptions.isEverywhere { return .hides([]) }
                 guard CSSSelectorValidator.isValidWebKitSelector(cos.selector) else { return .skipped(.invalidSelector) }
-                return .hides(cosmeticScopes(for: cos, exceptions: exceptions, specificHideHosts: specificHideHosts))
+                return .hides(cosmeticScopes(for: cos, exceptions: exceptions, sitesWithoutHides: sitesWithoutHides))
             }
             for (cos, outcome) in zip(cosmeticRules, cosmeticOutcomes) {
                 switch outcome {
@@ -722,7 +723,7 @@ public struct SafariRuleCompiler: Sendable {
     private func cosmeticScopes(
         for cos: CosmeticRule,
         exceptions: CosmeticExceptions,
-        specificHideHosts: Set<String>
+        sitesWithoutHides: SiteIndex
     ) -> [CosmeticScopeKey] {
         var hosts = cos.includeDomains
         var entities = cos.entities.include
@@ -751,26 +752,24 @@ public struct SafariRuleCompiler: Sendable {
         for host in Set(hosts).sorted() {
             if excludedHosts.contains(where: { DomainNormalizer.domain(host, matchesScope: $0) })
                 || excludedEntities.contains(where: { $0.matches(host: host) })
-                || specificHideHosts.contains(where: { DomainNormalizer.domain(host, matchesScope: $0) })
+                || sitesWithoutHides.covers(host)
             {
                 continue
             }
             let isBelow: (String) -> Bool = { $0 != host && DomainNormalizer.domain($0, matchesScope: host) }
             let unless = excludedHosts.filter(isBelow)
-                .union(specificHideHosts.filter(isBelow))
+                .union(sitesWithoutHides.hosts(below: host))
                 .union(excludedEntities.flatMap(\.expandedDomains).filter(isBelow))
             scopes.append(scope(frame: .host(host), unless: unless))
         }
         for entity in Set(entities).sorted() {
             if excludedEntities.contains(where: { entity.isCovered(by: $0) })
-                || (!specificHideHosts.isEmpty && entity.expandedDomains.allSatisfy { host in
-                    specificHideHosts.contains { DomainNormalizer.domain(host, matchesScope: $0) }
-                })
+                || (!sitesWithoutHides.isEmpty && entity.expandedDomains.allSatisfy(sitesWithoutHides.covers))
             {
                 continue
             }
             let unless = excludedHosts.filter { entity.matches(host: $0) }
-                .union(specificHideHosts.filter { entity.matches(host: $0) })
+                .union(sitesWithoutHides.hosts(of: entity))
                 .union(excludedEntities.filter { $0.isCovered(by: entity) }.flatMap(\.expandedDomains))
             scopes.append(scope(frame: .entity(entity), unless: unless))
         }

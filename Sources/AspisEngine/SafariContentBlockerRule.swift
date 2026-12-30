@@ -113,31 +113,47 @@ public struct SafariContentBlockerRule: Codable, Equatable, Sendable, Hashable {
 }
 
 extension SafariContentBlockerRule {
-    /// How many bytes the rule takes in the file of a blocker, with the comma after it. Counted, because encoding each rule would take
-    /// far longer.
+    /// How many bytes the rule takes in the file of a blocker, with the comma after it.
     public var byteCount: Int {
-        var size = #"{"action":{"type":""},"trigger":{"url-filter":}},"#.utf8.count + action.type.rawValue.utf8.count + Self.byteCount(of: trigger.urlFilter)
-        if let selector = action.selector { size += #""selector":,"#.utf8.count + Self.byteCount(of: selector) }
-        if let isCaseSensitive = trigger.urlFilterIsCaseSensitive {
-            size += #""url-filter-is-case-sensitive":,"#.utf8.count + (isCaseSensitive ? 4 : 5)
-        }
-        let lists: [(Trigger.CodingKeys, [String]?)] = [
-            (.ifDomain, trigger.ifDomain), (.unlessDomain, trigger.unlessDomain), (.ifTopURL, trigger.ifTopURL), (.unlessTopURL, trigger.unlessTopURL),
-            (.resourceType, trigger.resourceType), (.loadType, trigger.loadType), (.loadContext, trigger.loadContext),
-        ]
-        for case let (key, list?) in lists {
-            size += key.rawValue.utf8.count + #""":[],"#.utf8.count + list.reduce(0) { $0 + Self.byteCount(of: $1) } + max(0, list.count - 1)
-        }
-        return size
+        var json = JSONWriter(into: ByteCounter())
+        write(to: &json)
+        return json.sink.count + 1
     }
 
-    /// The text in quotation marks, with what JSON writes in another way.
-    private static func byteCount(of text: String) -> Int {
-        text.utf8.reduce(2) { size, byte in
-            switch byte {
-            case UInt8(ascii: "\""), UInt8(ascii: "\\"), 0x08, 0x09, 0x0A, 0x0C, 0x0D: size + 2
-            case ..<0x20: size + 6
-            default: size + 1
+    /// The keys are in the order of the alphabet, so that the same rules are always the same file.
+    func write(to json: inout JSONWriter<some ByteSink>) {
+        json.object { json in
+            json.key("action")
+            json.object { json in
+                if let selector = action.selector {
+                    json.key("selector")
+                    json.string(selector)
+                }
+                json.key("type")
+                json.string(action.type.rawValue)
+            }
+            json.key("trigger")
+            json.object { json in
+                func write(_ values: [String]?, as key: Trigger.CodingKeys) {
+                    guard let values else { return }
+                    json.key(key.rawValue)
+                    json.array { json in
+                        for value in values { json.string(value) }
+                    }
+                }
+                write(trigger.ifDomain, as: .ifDomain)
+                write(trigger.ifTopURL, as: .ifTopURL)
+                write(trigger.loadContext, as: .loadContext)
+                write(trigger.loadType, as: .loadType)
+                write(trigger.resourceType, as: .resourceType)
+                write(trigger.unlessDomain, as: .unlessDomain)
+                write(trigger.unlessTopURL, as: .unlessTopURL)
+                json.key(Trigger.CodingKeys.urlFilter.rawValue)
+                json.string(trigger.urlFilter)
+                if let isCaseSensitive = trigger.urlFilterIsCaseSensitive {
+                    json.key(Trigger.CodingKeys.urlFilterIsCaseSensitive.rawValue)
+                    json.bool(isCaseSensitive)
+                }
             }
         }
     }
