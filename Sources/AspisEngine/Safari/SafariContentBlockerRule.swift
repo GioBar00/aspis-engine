@@ -85,6 +85,11 @@ public struct SafariContentBlockerRule: Codable, Equatable, Sendable, Hashable {
         )
     }
 
+    /// The same for the pages at these addresses, given as regular expressions.
+    static func exemptingPages(at addresses: [String]) -> SafariContentBlockerRule {
+        SafariContentBlockerRule(trigger: Trigger(urlFilter: ".*", ifTopURL: addresses), action: Action(type: .ignorePreviousRules))
+    }
+
     /// The rule for the paused websites, or nil without any. It has to be the last one of each blocker, to lift all others.
     public static func pausing(on websites: [String]) -> SafariContentBlockerRule? {
         let domains = Set(websites.compactMap(DomainNormalizer.normalizeWebKitDomain)).sorted()

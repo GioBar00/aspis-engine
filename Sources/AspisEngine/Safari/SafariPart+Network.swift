@@ -69,19 +69,11 @@ extension SafariPart {
         case .failure(let error): return skip(error.reason)
         }
 
-        var pageHost: String?
-        if rule.isPageException, !rule.isRegex, rule.loadType == nil, conditions.allSatisfy(\.isEmpty) {
-            pageHost = WebKitRegexTranslator.extractPureDomain(from: rule.pattern)
-        }
-        if let pageHost {
-            // `@@||example.com^$document`: everything on pages of this site.
-            pageExceptions.append(written(.exemptingPages(of: ["*" + pageHost])))
-            if rule.types == .page { return }
-        }
-
         switch WebKitRegexTranslator.translate(pattern: rule.pattern, isRegex: rule.isRegex) {
         case .regexes(let urlFilters):
-            let allLoads = loads(of: rule, isForPagesOfHost: pageHost != nil)
+            let pages = conditions.allSatisfy(\.isEmpty) ? Self.exemptingPages(of: rule, at: urlFilters) : nil
+            if let pages { pageExceptions.append(written(pages)) }
+            let allLoads = loads(of: rule, exemptsPages: pages != nil)
             for condition in conditions {
                 for urlFilter in urlFilters {
                     for loads in allLoads {
@@ -99,8 +91,16 @@ extension SafariPart {
                 }
             }
         case .unsupported(let reason):
-            if pageHost == nil { skip(reason) }
+            skip(reason)
         }
+    }
+
+    /// Turns off everything on the pages of `@@||example.com^$document` or `@@||example.com/shop/$document`. Nil for any other rule, also
+    /// for one that names no host: it could be about pages of every website.
+    private static func exemptingPages(of rule: NetworkRule, at urlFilters: [String]) -> SafariContentBlockerRule? {
+        guard rule.isPageException, rule.loadType == nil, rule.pattern.hasPrefix("||"), urlFilters != [".*"] else { return nil }
+        if let host = WebKitRegexTranslator.extractPureDomain(from: rule.pattern) { return .exemptingPages(of: ["*" + host]) }
+        return rule.isCaseSensitive ? nil : .exemptingPages(at: urlFilters)
     }
 
     /// A block and the rules for what it leaves out: the hosts of `$denyallow=` and `$to=~host`, or the subdomains in
@@ -168,9 +168,9 @@ extension SafariPart {
 
     /// The loads a rule is about, each for a native rule of its own.
     /// - Parameters:
-    ///   - isForPagesOfHost: Whether another rule already turns off everything on the pages it is about.
+    ///   - exemptsPages: Whether another rule already turns off everything on the pages it is about.
     ///   - separatesFrames: Whether files and frames need rules of their own, though Safari could take one for both.
-    private func loads(of rule: NetworkRule, isForPagesOfHost: Bool = false, separatesFrames: Bool = false) -> [Loads] {
+    private func loads(of rule: NetworkRule, exemptsPages: Bool = false, separatesFrames: Bool = false) -> [Loads] {
         func only(_ types: ResourceTypes) -> [Loads] {
             if types.isEmpty { return [] }
             if (knowsFrames && !separatesFrames) || types.isSuperset(of: .documents) { return [Loads(types: types)] }
@@ -178,7 +178,7 @@ extension SafariPart {
         }
         let named = rule.types.subtracting(rule.excludedTypes)
         if rule.isPageException {
-            if isForPagesOfHost { return only(named.subtracting(.page)) }
+            if exemptsPages { return only(named.subtracting(.page)) }
             return [Loads(types: rule.types.intersection(.documents), isPageException: true)] + only(named.subtracting(.documents))
         }
         if !rule.types.isEmpty { return only(named) }

@@ -1,4 +1,4 @@
-revision 17
+revision 18
 
 # Which addresses a block is about
 > ||host.example^
@@ -186,20 +186,28 @@ ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter
 > @@||player.example^$script
 > @@||must.example^
 > @@||checkout.example^$document
+> @@||shop.example/pay/$document,subdocument
+> @@/pay/open$document
 ads {"action":{"selector":".generic","type":"css-display-none"},"trigger":{"url-filter":".*"}}
 ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?blocked\\.example[:/]"}}
 ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?player\\.example[:/]"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?blocked\\.example[:/]"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?player\\.example[:/]"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?must\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["child-document"],"url-filter":"^[^:]+://+([^/]+\\.)?shop\\.example/pay/"}}
 ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?must\\.example[:/]"}}
 ads {"action":{"selector":".specific","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^/]+\\.)?site\\.example[:/]"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*checkout.example"],"url-filter":".*"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-top-url":["^[^:]+://+([^/]+\\.)?shop\\.example/pay/"],"url-filter":".*"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["top-document"],"url-filter":"/pay/open"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
 privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?blocked\\.example[:/]"}}
 privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?player\\.example[:/]"}}
 privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?must\\.example[:/]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["child-document"],"url-filter":"^[^:]+://+([^/]+\\.)?shop\\.example/pay/"}}
 privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*checkout.example"],"url-filter":".*"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-top-url":["^[^:]+://+([^/]+\\.)?shop\\.example/pay/"],"url-filter":".*"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["top-document"],"url-filter":"/pay/open"}}
 privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
 security {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
 annoyances {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
