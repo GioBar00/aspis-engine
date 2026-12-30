@@ -4,7 +4,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0.0 every ne
 
 ## [Unreleased]
 
-- Compiling takes about a ninth of the time: 0.25 instead of 2.2 seconds for 12 usual lists on an M5, with little more than half the memory.
+- Compiling takes about an eighth of the time: 0.28 instead of 2.2 seconds for 12 usual lists on an M5, with little more than half the memory.
   An iPhone 12 Pro Max needs 0.6 instead of 5 seconds.
 - `||münchen.example^` also blocks the page itself, as the same rule for an ASCII name always did.
 - A host that a blocker blocks whole takes one rule there. Others for it and for hosts below are left away, so more fits into full blockers.
