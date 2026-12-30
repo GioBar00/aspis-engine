@@ -4,9 +4,11 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0.0 every ne
 
 ## [Unreleased]
 
-- Compiling takes far less than half the time: 0.8 instead of 2.2 seconds for 12 usual lists on an M5. The rules stay the same.
+- Compiling takes about a ninth of the time: 0.25 instead of 2.2 seconds for 12 usual lists on an M5, with little more than half the memory.
+  The rules stay the same.
 - `##svg|a` and `:lang("en)` are left out. Safari does not know such selectors, and would drop others with them.
-- `CompiledSlotPayload.encoded` no longer throws.
+- `SafariContentBlockerRule.json` is a rule as Safari reads it, in place of `CompiledSlotPayload.encoded`.
+- `CSSSelectorValidator.isChunkSafe` is no longer public.
 - New types for what a rule says: `SiteList` for its websites, `ResourceTypes` and `Modifier` for its options. Procedural rules are `CosmeticRule`s too.
   A rule keeps neither its text nor its blocker, and a list counts what it left out in `skipped`.
 - `FilterListMetadata(of:)` reads the header of a list, in place of `FilterPreprocessor.extractMetadata(from:)`.

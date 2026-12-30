@@ -16,6 +16,11 @@ extension String {
         return try text.withUTF8 { try body(Span(_unsafeElements: $0)) }
     }
 
+    /// Whether this text is in it, compared byte by byte. `contains("()")` compares characters, which takes far longer.
+    func containsText(_ text: String) -> Bool {
+        withBytes { bytes in bytes.indices.contains { bytes.has(text, at: $0) } }
+    }
+
     init(_ bytes: Bytes) {
         self = bytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
     }
