@@ -173,38 +173,60 @@ public struct WebExtensionRuleBundle: Codable, Equatable, Sendable {
 
     /// The bundle with this date and the hash of its rules.
     func stamped(_ date: Date) -> WebExtensionRuleBundle {
-        // As one JSON object, whose keys are in the order of the alphabet.
-        let fields: [(name: String, json: Data)] = [
-            ("clicksByDomain", clicksByDomain.map { Self.json($0) }), ("dnrRemoveParamRules", Self.json(dnrRemoveParamRules)),
-            ("globalProcedural", Self.json(globalProcedural)), ("proceduralByDomain", Self.json(proceduralByDomain)),
-            ("scriptletsByDomain", Self.json(scriptletsByDomain)), ("skipRules", skipRules.map { Self.json($0) })
-        ].compactMap { name, json in json.map { (name, $0) } }
-        var hash = SHA256()
-        for (index, field) in fields.enumerated() {
-            hash.update(data: Data("\(index == 0 ? "{" : ",")\"\(field.name)\":".utf8))
-            hash.update(data: field.json)
-        }
-        hash.update(data: Data("}".utf8))
+        var hash = RuleHash()
+        hash.add(clicksByDomain, as: "clicksByDomain")
+        hash.add(dnrRemoveParamRules, as: "dnrRemoveParamRules")
+        hash.add(globalProcedural, as: "globalProcedural")
+        hash.add(proceduralByDomain, as: "proceduralByDomain")
+        hash.add(scriptletsByDomain, as: "scriptletsByDomain")
+        hash.add(skipRules, as: "skipRules")
         var bundle = self
         bundle.generatedAt = date
-        bundle.sha256 = hash.finalize().hexadecimal
+        bundle.sha256 = hash.finished()
         return bundle
     }
+}
 
-    private static func json(_ rules: [some Encodable & Sendable]) -> Data { joined(rules.parts(of: 64).map(Array.init), in: "[]") }
+/// The hash of a JSON object with these fields, which have to come in the order of the alphabet. `JSONEncoder` takes long for all rules, so
+/// it writes parts of them on all cores.
+private struct RuleHash {
+    private var hash = SHA256()
+    private var isFirst = true
 
-    private static func json<Rule: Encodable & Sendable>(_ rules: [String: Rule]) -> Data {
-        let parts = rules.sorted { $0.key < $1.key }.parts(of: 64)
-        return joined(parts.map { part in [String: Rule](uniqueKeysWithValues: part.map { ($0.key, $0.value) }) }, in: "{}")
+    mutating func add(_ rules: [some Encodable & Sendable]?, as name: String) {
+        guard let rules else { return }
+        add(rules.parts(of: 64).map(Array.init), as: name, in: ("[", "]"))
     }
 
-    /// Lists or dictionaries as one, written on all cores: `JSONEncoder` takes long.
-    private static func joined(_ parts: [some Encodable & Sendable], in brackets: String) -> Data {
+    mutating func add<Rule: Encodable & Sendable>(_ rules: [String: Rule]?, as name: String) {
+        guard let rules else { return }
+        let parts = rules.keys.sorted().parts(of: 64).map { names in
+            [String: Rule](uniqueKeysWithValues: names.lazy.compactMap { name in rules[name].map { (name, $0) } })
+        }
+        add(parts, as: name, in: ("{", "}"))
+    }
+
+    private mutating func add(_ parts: [some Encodable & Sendable], as name: String, in brackets: (open: String, close: String)) {
         let written = parts.concurrentMap { part in
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            // Without the brackets, because the parts become one.
             return ((try? encoder.encode(part)) ?? Data()).dropFirst().dropLast()
         }
-        return Data(brackets.utf8.prefix(1)) + Data(written.joined(separator: ",".utf8)) + Data(brackets.utf8.suffix(1))
+        add("\(isFirst ? "{" : ",")\"\(name)\":\(brackets.open)")
+        for (index, part) in written.enumerated() {
+            if index > 0 { add(",") }
+            hash.update(data: part)
+        }
+        add(brackets.close)
+        isFirst = false
+    }
+
+    private mutating func add(_ text: String) { hash.update(data: Data(text.utf8)) }
+
+    func finished() -> String {
+        var hash = hash
+        hash.update(data: Data("}".utf8))
+        return hash.finalize().hexadecimal
     }
 }
