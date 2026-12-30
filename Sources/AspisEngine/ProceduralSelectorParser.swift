@@ -223,12 +223,16 @@ struct ProceduralSelectorParser {
             guard argument.contains(":") else { return nil }
             return name == op ? argument : "\(name.dropFirst("matches-css-".count)), \(argument)"
         case "style":
-            // A list may change how a part looks, but not make the page load something.
-            let isSafe = argument.contains(":") && argument.firstRange(of: /url\(|image-set\(|\\|\/\s*[\/*]/.ignoresCase()) == nil
-            return isSafe ? argument : nil
+            return argument.contains(":") && !couldLoad(argument) ? argument : nil
         default:
             return argument.isEmpty ? nil : argument
         }
+    }
+
+    /// Whether a style could make the page load something. A list may only change how a part looks. A comment or an escape could hide it.
+    private static func couldLoad(_ style: String) -> Bool {
+        let text = style.lowercased().filter { !$0.isWhitespace }
+        return ["url(", "image-set(", "\\", "//", "/*"].contains(where: text.containsText)
     }
 
     // MARK: - Putting together

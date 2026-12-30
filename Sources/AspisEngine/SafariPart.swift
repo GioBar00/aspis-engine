@@ -46,10 +46,8 @@ struct SafariPart: Sendable {
 
     /// The parts of a list, in its order.
     static func sources(of list: ParsedFilterList, size: Int = 512) -> [Source] {
-        func parts<Rule>(_ rules: [Rule]) -> [ArraySlice<Rule>] {
-            stride(from: 0, to: rules.count, by: size).map { rules[$0..<min($0 + size, rules.count)] }
-        }
-        return parts(list.hosts).map(Source.hosts) + parts(list.networkRules).map(Source.network) + parts(list.cosmeticRules).map(Source.hiding)
+        list.hosts.parts(of: size).map(Source.hosts) + list.networkRules.parts(of: size).map(Source.network)
+            + list.cosmeticRules.parts(of: size).map(Source.hiding)
     }
 
     mutating func skip(_ reason: SkipReason) { skipped[reason, default: 0] += 1 }

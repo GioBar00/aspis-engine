@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 
+import CryptoKit
 import Foundation
 
 // What the scripts of Aspis: Extra get. A changed name here has to change there, too.
@@ -172,27 +173,38 @@ public struct WebExtensionRuleBundle: Codable, Equatable, Sendable {
 
     /// The bundle with this date and the hash of its rules.
     func stamped(_ date: Date) -> WebExtensionRuleBundle {
-        struct Rules: Encodable {
-            let scriptletsByDomain: [String: [CompiledScriptletInvocation]]
-            let proceduralByDomain: [String: [CompiledProceduralRule]]
-            let globalProcedural: [CompiledProceduralRule]
-            let clicksByDomain: [String: [ClickRule]]?
-            let skipRules: [SkipRule]?
-            let dnrRemoveParamRules: [DNRRule]
+        // As one JSON object, whose keys are in the order of the alphabet.
+        let fields: [(name: String, json: Data)] = [
+            ("clicksByDomain", clicksByDomain.map { Self.json($0) }), ("dnrRemoveParamRules", Self.json(dnrRemoveParamRules)),
+            ("globalProcedural", Self.json(globalProcedural)), ("proceduralByDomain", Self.json(proceduralByDomain)),
+            ("scriptletsByDomain", Self.json(scriptletsByDomain)), ("skipRules", skipRules.map { Self.json($0) })
+        ].compactMap { name, json in json.map { (name, $0) } }
+        var hash = SHA256()
+        for (index, field) in fields.enumerated() {
+            hash.update(data: Data("\(index == 0 ? "{" : ",")\"\(field.name)\":".utf8))
+            hash.update(data: field.json)
         }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        let rules = Rules(
-            scriptletsByDomain: scriptletsByDomain,
-            proceduralByDomain: proceduralByDomain,
-            globalProcedural: globalProcedural,
-            clicksByDomain: clicksByDomain,
-            skipRules: skipRules,
-            dnrRemoveParamRules: dnrRemoveParamRules
-        )
+        hash.update(data: Data("}".utf8))
         var bundle = self
         bundle.generatedAt = date
-        bundle.sha256 = ((try? encoder.encode(rules)) ?? Data()).sha256Hex
+        bundle.sha256 = hash.finalize().hexadecimal
         return bundle
+    }
+
+    private static func json(_ rules: [some Encodable & Sendable]) -> Data { joined(rules.parts(of: 64).map(Array.init), in: "[]") }
+
+    private static func json<Rule: Encodable & Sendable>(_ rules: [String: Rule]) -> Data {
+        let parts = rules.sorted { $0.key < $1.key }.parts(of: 64)
+        return joined(parts.map { part in [String: Rule](uniqueKeysWithValues: part.map { ($0.key, $0.value) }) }, in: "{}")
+    }
+
+    /// Lists or dictionaries as one, written on all cores: `JSONEncoder` takes long.
+    private static func joined(_ parts: [some Encodable & Sendable], in brackets: String) -> Data {
+        let written = parts.concurrentMap { part in
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            return ((try? encoder.encode(part)) ?? Data()).dropFirst().dropLast()
+        }
+        return Data(brackets.utf8.prefix(1)) + Data(written.joined(separator: ",".utf8)) + Data(brackets.utf8.suffix(1))
     }
 }

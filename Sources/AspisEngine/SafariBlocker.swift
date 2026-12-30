@@ -68,10 +68,7 @@ struct SafariBlocker: Sendable {
                 for rule in part.networkExceptions { networkExceptions.append(rule) }
                 for rule in part.pageExceptions { pageExceptions.append(rule) }
             }
-            let domains = SafariContentBlockerRule.domains(hosts)
-            sitesWithoutGenericHides = stride(from: 0, to: domains.count, by: 500).map { start in
-                WrittenRule(.exemptingPages(of: Array(domains[start...].prefix(500))))
-            }
+            sitesWithoutGenericHides = SafariContentBlockerRule.domains(hosts).parts(of: 500).map { WrittenRule(.exemptingPages(of: Array($0))) }
         }
     }
 
