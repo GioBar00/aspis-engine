@@ -23,8 +23,8 @@ struct LimitTests {
         try JSONDecoder().decode([SafariContentBlockerRule].self, from: try #require(output.payloads[slot]).jsonData)
     }
 
-    @Test("The size of a rule is counted exactly as it is written")
-    func counting() throws {
+    @Test("A rule is written as Safari reads it, whatever its texts contain")
+    func writing() throws {
         let odd = SafariContentBlockerRule(
             trigger: .init(
                 urlFilter: #"^a\.b/"é"# + "\t\u{1}", urlFilterIsCaseSensitive: false, unlessDomain: ["*a.test", "*bücher.test"],
@@ -32,7 +32,7 @@ struct LimitTests {
             ),
             action: .init(type: .cssDisplayNone, selector: #"a[href="/x"] > 日本"#)
         )
-        #expect(try CompiledSlotPayload.encoded([odd]).count == odd.byteCount + 1)
+        #expect(try JSONDecoder().decode([SafariContentBlockerRule].self, from: CompiledSlotPayload.encoded([odd, .inertSentinel])) == [odd, .inertSentinel])
     }
 
     @Test("What does not fit goes to the other blockers, and what fits nowhere is counted, but is never an exception or a pause", arguments: [

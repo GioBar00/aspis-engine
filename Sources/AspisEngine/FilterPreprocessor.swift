@@ -61,26 +61,9 @@ public struct FilterPreprocessor: Sendable {
     /// What the lines at the top of a list say about it. Stops at the first rule, because a list can have 80,000.
     public static func extractMetadata(from rawText: String) -> FilterListMetadata {
         var metadata = FilterListMetadata()
-        var inspectedLines = 0
-        rawText.enumerateLines { rawLine, stop in
-            inspectedLines += 1
-            if inspectedLines > 120 {
-                stop = true
-                return
-            }
-            let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed.isEmpty || Self.isHeader(trimmed) {
-                return
-            }
-            if trimmed.hasPrefix("!#") {
-                stop = true
-                return
-            }
-            if trimmed.hasPrefix("!") {
-                Self.parseHeaderField(trimmed, into: &metadata)
-                return
-            }
-            stop = true
+        for line in TrimmedLines(rawText).prefix(120) where !line.isEmpty && !isHeader(line) {
+            guard line.hasPrefix("!"), !line.hasPrefix("!#") else { break }
+            parseHeaderField(line, into: &metadata)
         }
         return metadata
     }
@@ -92,28 +75,24 @@ public struct FilterPreprocessor: Sendable {
         var inHeader = true
         var isAdblockHeader = false
 
-        rawText.enumerateLines { rawLine, _ in
-            var trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-            // Foundation returns bridged strings, which the parser would walk several times slower.
-            trimmed.makeContiguousUTF8()
-
-            if trimmed.hasPrefix("!#") {
-                handleDirective(trimmed, stack: &stack)
-                return
+        for line in TrimmedLines(rawText) {
+            if line.hasPrefix("!#") {
+                handleDirective(line, stack: &stack)
+                continue
             }
 
-            guard stack.last?.isActive ?? true else { return }
+            guard stack.last?.isActive ?? true else { continue }
 
             if inHeader {
-                if Self.isHeader(trimmed) {
+                if Self.isHeader(line) {
                     isAdblockHeader = true
-                    return
+                    continue
                 }
-                if trimmed.isEmpty || trimmed.hasPrefix("!") { return }
+                if line.isEmpty || line.hasPrefix("!") { continue }
                 inHeader = false
             }
 
-            activeLines.append(trimmed)
+            activeLines.append(line)
         }
 
         return Result(lines: activeLines, isAdblockHeader: isAdblockHeader)

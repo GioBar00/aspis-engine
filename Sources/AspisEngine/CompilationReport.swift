@@ -19,25 +19,27 @@ public struct CompiledSlotPayload: Sendable, Equatable {
         isSentinelOnly = rules.isEmpty || rules == [.inertSentinel]
         ruleCount = isSentinelOnly ? 0 : rules.count
         self.overflowCount = overflowCount
-        // If encoding ever failed, the sentinel is still valid where `[]` is not.
-        jsonData = (try? Self.encoded(rules.isEmpty ? [.inertSentinel] : rules))
-            ?? Data(#"[{"action":{"type":"block"},"trigger":{"url-filter":"^https?://aspis-noop\\.invalid/"}}]"#.utf8)
+        jsonData = Self.encoded(rules.isEmpty ? [.inertSentinel] : rules)
         sha256 = jsonData.sha256Hex
     }
 
-    /// Same as encoding all rules at once, but on all cores: a full blocker has 150,000 of them.
-    public static func encoded(_ rules: [SafariContentBlockerRule]) throws -> Data {
+    /// The rules as Safari reads them, written on all cores: a full blocker has 150,000 of them.
+    public static func encoded(_ rules: [SafariContentBlockerRule]) -> Data {
         let size = 8_192
         let parts = stride(from: 0, to: rules.count, by: size).map { rules[$0..<min($0 + size, rules.count)] }
-        let encodedParts = parts.concurrentMap { part in
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-            return Result { try encoder.encode(Array(part)) }
-        }
-        var data = Data("[".utf8)
-        for (number, part) in encodedParts.enumerated() {
+            .concurrentMap { part in
+                var json = JSONWriter(into: [UInt8]())
+                json.array { json in
+                    for rule in part { rule.write(to: &json) }
+                }
+                // Without the brackets, because the parts become one list.
+                return json.sink[1..<json.sink.count - 1]
+            }
+        var data = Data(capacity: parts.reduce(2) { $0 + $1.count + 1 })
+        data.append(UInt8(ascii: "["))
+        for (number, part) in parts.enumerated() {
             if number > 0 { data.append(UInt8(ascii: ",")) }
-            data.append(try part.get().dropFirst().dropLast())
+            data.append(contentsOf: part)
         }
         data.append(UInt8(ascii: "]"))
         return data
