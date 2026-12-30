@@ -6,7 +6,9 @@ import CryptoKit
 import Foundation
 
 extension Data {
-    public var sha256Hex: String {
-        SHA256.hash(data: self).map { String(format: "%02x", $0) }.joined()
-    }
+    public var sha256Hex: String { SHA256.hash(data: self).hexadecimal }
+}
+
+extension SHA256Digest {
+    var hexadecimal: String { map { ($0 < 16 ? "0" : "") + String($0, radix: 16) }.joined() }
 }

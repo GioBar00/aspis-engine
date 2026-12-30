@@ -28,6 +28,9 @@ public enum WebKitRegexTranslator {
     /// Separator class replacing ABP/uBO `^` (matches `:`, `/`, `?`, `#`, `&`, `=`, etc.).
     private static let separatorClass = "[^a-zA-Z0-9_.%-]"
 
+    /// Bytes in an expression. The lists have none that is nearly as long.
+    private static let maxLength = 2_048
+
     public static func translate(pattern: String, isRegex: Bool) -> TranslationResult {
         if pattern.isEmpty || pattern == "*" {
             return .regex(".*")
@@ -53,120 +56,98 @@ public enum WebKitRegexTranslator {
 
     /// The name in `||example.com^` or `||example.com`, or nil if the pattern says more. Only such a rule can also be one for DNS.
     public static func extractPureDomain(from pattern: String) -> String? {
-        guard pattern.hasPrefix("||") else { return nil }
-        var body = pattern.dropFirst(2)
-        if body.hasSuffix("^") || body.hasSuffix("/") {
-            body = body.dropLast()
+        pattern.withBytes { pattern -> String? in
+            guard pattern.starts(with: "||") else { return nil }
+            let hasEnd = pattern.last == .caret || pattern.last == .slash
+            let name = pattern.extracting(2..<max(2, pattern.count - (hasEnd ? 1 : 0)))
+            return name.firstIndex(where: endsHost) == nil ? domain(name) : nil
         }
-        guard !body.isEmpty,
-              !body.containsAny(of: "/*^?#:"),
-              body.containsAny(of: ".")
-        else {
-            return nil
-        }
-        return DomainNormalizer.normalizeDomain(String(body))
     }
 
     /// The host that a `||host…` pattern is about, whatever path follows it.
     static func anchoredHost(of pattern: String) -> String? {
-        guard pattern.hasPrefix("||") else { return nil }
-        let body = pattern.dropFirst(2)
-        let end = body.firstIndex { "^/:?|*".contains($0) } ?? body.endIndex
-        let host = body[..<end]
-        guard host.containsAny(of: "."), end == body.endIndex || body[end] != "*" else { return nil }
-        return DomainNormalizer.normalizeDomain(String(host))
+        pattern.withBytes { pattern -> String? in
+            guard pattern.starts(with: "||") else { return nil }
+            let end = pattern.firstIndex(from: 2) { endsHost($0) && $0 != .hash } ?? pattern.count
+            return end < pattern.count && pattern[end] == .star ? nil : domain(pattern.extracting(2..<end))
+        }
+    }
+
+    private static func endsHost(_ byte: UInt8) -> Bool {
+        switch byte {
+        case .caret, .slash, .colon, .questionMark, .bar, .star, .hash: true
+        default: false
+        }
+    }
+
+    private static func domain(_ name: Bytes) -> String? {
+        DomainNormalizer.isNormalized(name) ? String(name) : DomainNormalizer.normalizeDomain(String(name))
     }
 
     // MARK: - Pattern Translation
 
     private static func translateFilterPattern(_ pattern: String) -> TranslationResult {
-        var working = pattern[...]
-        var result = ""
-        let isDomainAnchored = working.hasPrefix("||")
+        pattern.withBytes { pattern in
+            var start = 0, end = pattern.count
+            let anchor: Anchor = pattern.starts(with: "||") ? .domain : pattern.first == .bar ? .start : .none
+            start = anchor.length
+            let hasEndAnchor = end > start && pattern[end - 1] == .bar
+            if hasEndAnchor { end -= 1 }
+            // A `*` at an end without an anchor says nothing.
+            if anchor == .none { while start < end, pattern[start] == .star { start += 1 } }
+            if !hasEndAnchor { while start < end, pattern[end - 1] == .star { end -= 1 } }
+            guard start < end else { return .regex(".*") }
 
-        if isDomainAnchored {
-            result += domainAnchorPrefix
-            working = working.dropFirst(2)
-        } else if working.hasPrefix("|") {
-            result += "^"
-            working = working.dropFirst()
+            let body = pattern.extracting(start..<end)
+            if body.allSatisfy(isPrintableASCII) { return expression(for: body, anchor: anchor, hasEndAnchor: hasEndAnchor) }
+            // `||münchen.example^` or `||münchen.example/ads.js` as RFC 3492 Punycode
+            guard anchor == .domain, let punycoded = punycodeLeadingHost(in: String(body)) else { return .unsupported(.nonASCIIDomainOrPattern) }
+            return punycoded.withBytes { expression(for: $0, anchor: anchor, hasEndAnchor: hasEndAnchor) }
         }
+    }
 
-        let hasEndAnchor = working.hasSuffix("|")
-        if hasEndAnchor {
-            working = working.dropLast()
-        }
+    private enum Anchor {
+        case none, start, domain
 
-        // Drop redundant leading/trailing `*` when not anchored
-        while working.hasPrefix("*") && result.isEmpty {
-            working = working.dropFirst()
-        }
-        while working.hasSuffix("*") && !hasEndAnchor {
-            working = working.dropLast()
-        }
-
-        if working.isEmpty {
-            return .regex(".*")
-        }
-
-        // Convert non-ASCII hostnames in `||münchen.example^` or `||münchen.example/ads.js` to RFC 3492 Punycode
-        var effectiveWorking = String(working)
-        if !isPrintableASCII(effectiveWorking) {
-            guard isDomainAnchored, let punycoded = punycodeLeadingHost(in: effectiveWorking) else {
-                return .unsupported(.nonASCIIDomainOrPattern)
-            }
-            effectiveWorking = punycoded
-        }
-
-        // Special fast-path: pure `||example.com^` (domain anchor + single domain + separator at end, no `|`/`?`/`#`)
-        if isDomainAnchored, !hasEndAnchor, effectiveWorking.hasSuffix("^") {
-            let candidate = effectiveWorking.dropLast()
-            if !candidate.isEmpty, !candidate.containsAny(of: "*/^?#:") {
-                result += escapeRegexLiterals(String(candidate))
-                result += "[:/?#]"
-                return validateFinalRegex(result)
+        /// How many bytes it takes in the pattern.
+        var length: Int {
+            switch self {
+            case .none: 0
+            case .start: 1
+            case .domain: 2
             }
         }
+    }
 
-        let bytes = Array(effectiveWorking.utf8)
-        var i = 0
-        while i < bytes.count {
-            let b = bytes[i]
-            switch b {
-            case 42: // '*'
-                if !result.hasSuffix(".*") {
-                    result += ".*"
-                }
-            case 94: // '^'
-                if i == bytes.count - 1 {
-                    if hasEndAnchor {
-                        // `...^|` -> optional separator right at end of URL
-                        result += "\(separatorClass)?$"
-                        return validateFinalRegex(result)
-                    } else {
-                        // Trailing `^` matches a separator OR end-of-URL (e.g. `||example.com/ads.js^`
-                        // must match both `https://example.com/ads.js` and `https://example.com/ads.js?v=1`)
-                        result += "(\(separatorClass).*)?$"
-                        return validateFinalRegex(result)
-                    }
-                } else {
-                    result += separatorClass
-                }
-            case 46, 43, 63, 40, 41, 91, 93, 123, 125, 92, 36, 124:
-                // . + ? ( ) [ ] { } \ $ |
-                result.append("\\")
-                result.append(Character(UnicodeScalar(b)))
+    /// - Parameter body: The pattern without its anchors, in printable ASCII.
+    private static func expression(for body: Bytes, anchor: Anchor, hasEndAnchor: Bool) -> TranslationResult {
+        var result: [UInt8] = []
+        result.reserveCapacity(body.count + domainAnchorPrefix.utf8.count + separatorClass.utf8.count + 8)
+        switch anchor {
+        case .none: break
+        case .start: result.append(.caret)
+        case .domain: result.append(contentsOf: domainAnchorPrefix.utf8)
+        }
+        // The last `^` also stands for the end of the address, so `||example.com/ads.js^` is `https://example.com/ads.js` and
+        // `https://example.com/ads.js?v=1`. After a host there is always more.
+        let isHost = anchor == .domain && body.firstIndex(where: endsHost) == body.count - 1 && body.count > 1
+        for index in body.indices {
+            let byte = body[index]
+            switch byte {
+            case .star:
+                if index == 0 || body[index - 1] != .star { result.append(contentsOf: ".*".utf8) }
+            case .caret where index < body.count - 1:
+                result.append(contentsOf: separatorClass.utf8)
+            case .caret where hasEndAnchor:
+                result.append(contentsOf: (separatorClass + "?").utf8)
+            case .caret:
+                result.append(contentsOf: (isHost ? "[:/?#]" : "(" + separatorClass + ".*)?$").utf8)
             default:
-                result.append(Character(UnicodeScalar(b)))
+                appendLiteral(byte, to: &result)
             }
-            i += 1
         }
-
-        if hasEndAnchor {
-            result.append("$")
-        }
-
-        return validateFinalRegex(result)
+        if hasEndAnchor { result.append(.dollar) }
+        return result.count <= maxLength ? .regex(String(decoding: result, as: UTF8.self)) : .unsupported(.unsupportedRegex)
     }
 
     /// Converts the hostname segment of a `||<host><rest>` pattern to RFC 3492 Punycode if non-ASCII.
@@ -307,39 +288,29 @@ public enum WebKitRegexTranslator {
     }
 
     private static func validateFinalRegex(_ regex: String) -> TranslationResult {
-        guard !regex.isEmpty, regex.utf8.count <= 2_048 else {
-            return .unsupported(.unsupportedRegex)
-        }
-        guard isPrintableASCII(regex) else {
-            return .unsupported(.nonASCIIDomainOrPattern)
-        }
-        if regex.containsText("()") || regex.containsText("[]") || regex.containsText("[^]") {
-            return .unsupported(.unsupportedRegex)
-        }
-        return .regex(regex)
+        guard !regex.isEmpty, regex.utf8.count <= maxLength else { return .unsupported(.unsupportedRegex) }
+        guard isPrintableASCII(regex) else { return .unsupported(.nonASCIIDomainOrPattern) }
+        return ["()", "[]", "[^]"].contains(where: regex.containsText) ? .unsupported(.unsupportedRegex) : .regex(regex)
     }
 
-    private static func escapeRegexLiterals(_ input: String) -> String {
-        var output: [UInt8] = []
-        output.reserveCapacity(input.utf8.count + 8)
-        for b in input.utf8 {
-            switch b {
-            case 46, 43, 42, 63, 94, 36, 40, 41, 91, 93, 123, 125, 124, 92:
-                output.append(92)
-                output.append(b)
-            default:
-                output.append(b)
-            }
-        }
-        return String(decoding: output, as: UTF8.self)
+    private static func escapeRegexLiterals(_ text: String) -> String {
+        var result: [UInt8] = []
+        result.reserveCapacity(text.utf8.count + 8)
+        for byte in text.utf8 { appendLiteral(byte, to: &result) }
+        return String(decoding: result, as: UTF8.self)
     }
 
-    public static func isPrintableASCII(_ string: String) -> Bool {
-        for byte in string.utf8 {
-            if byte < 0x20 || byte > 0x7E {
-                return false
-            }
+    private static func appendLiteral(_ byte: UInt8, to result: inout [UInt8]) {
+        switch byte {
+        case .dot, .plus, .star, .questionMark, .caret, .dollar, .bar, .backslash, .openParenthesis, .closeParenthesis, .openBracket, .closeBracket,
+             .openBrace, .closeBrace:
+            result.append(.backslash)
+        default: break
         }
-        return true
+        result.append(byte)
     }
+
+    public static func isPrintableASCII(_ text: String) -> Bool { text.withBytes { $0.allSatisfy(isPrintableASCII) } }
+
+    private static func isPrintableASCII(_ byte: UInt8) -> Bool { (0x20...0x7E).contains(byte) }
 }

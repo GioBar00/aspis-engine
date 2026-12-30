@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 
+import CryptoKit
 import Foundation
 
 // What the scripts of Aspis: Extra get. A changed name here has to change there, too.
@@ -172,27 +173,60 @@ public struct WebExtensionRuleBundle: Codable, Equatable, Sendable {
 
     /// The bundle with this date and the hash of its rules.
     func stamped(_ date: Date) -> WebExtensionRuleBundle {
-        struct Rules: Encodable {
-            let scriptletsByDomain: [String: [CompiledScriptletInvocation]]
-            let proceduralByDomain: [String: [CompiledProceduralRule]]
-            let globalProcedural: [CompiledProceduralRule]
-            let clicksByDomain: [String: [ClickRule]]?
-            let skipRules: [SkipRule]?
-            let dnrRemoveParamRules: [DNRRule]
-        }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        let rules = Rules(
-            scriptletsByDomain: scriptletsByDomain,
-            proceduralByDomain: proceduralByDomain,
-            globalProcedural: globalProcedural,
-            clicksByDomain: clicksByDomain,
-            skipRules: skipRules,
-            dnrRemoveParamRules: dnrRemoveParamRules
-        )
+        var hash = RuleHash()
+        hash.add(clicksByDomain, as: "clicksByDomain")
+        hash.add(dnrRemoveParamRules, as: "dnrRemoveParamRules")
+        hash.add(globalProcedural, as: "globalProcedural")
+        hash.add(proceduralByDomain, as: "proceduralByDomain")
+        hash.add(scriptletsByDomain, as: "scriptletsByDomain")
+        hash.add(skipRules, as: "skipRules")
         var bundle = self
         bundle.generatedAt = date
-        bundle.sha256 = ((try? encoder.encode(rules)) ?? Data()).sha256Hex
+        bundle.sha256 = hash.finished()
         return bundle
+    }
+}
+
+/// The hash of a JSON object with these fields, which have to come in the order of the alphabet. `JSONEncoder` takes long for all rules, so
+/// it writes parts of them on all cores.
+private struct RuleHash {
+    private var hash = SHA256()
+    private var isFirst = true
+
+    mutating func add(_ rules: [some Encodable & Sendable]?, as name: String) {
+        guard let rules else { return }
+        add(rules.parts(of: 64).map(Array.init), as: name, in: ("[", "]"))
+    }
+
+    mutating func add<Rule: Encodable & Sendable>(_ rules: [String: Rule]?, as name: String) {
+        guard let rules else { return }
+        let parts = rules.keys.sorted().parts(of: 64).map { names in
+            [String: Rule](uniqueKeysWithValues: names.lazy.compactMap { name in rules[name].map { (name, $0) } })
+        }
+        add(parts, as: name, in: ("{", "}"))
+    }
+
+    private mutating func add(_ parts: [some Encodable & Sendable], as name: String, in brackets: (open: String, close: String)) {
+        let written = parts.concurrentMap { part in
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            // Without the brackets, because the parts become one.
+            return ((try? encoder.encode(part)) ?? Data()).dropFirst().dropLast()
+        }
+        add("\(isFirst ? "{" : ",")\"\(name)\":\(brackets.open)")
+        for (index, part) in written.enumerated() {
+            if index > 0 { add(",") }
+            hash.update(data: part)
+        }
+        add(brackets.close)
+        isFirst = false
+    }
+
+    private mutating func add(_ text: String) { hash.update(data: Data(text.utf8)) }
+
+    func finished() -> String {
+        var hash = hash
+        hash.update(data: Data("}".utf8))
+        return hash.finalize().hexadecimal
     }
 }

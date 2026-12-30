@@ -43,15 +43,9 @@ public enum CSSSelectorValidator {
     /// Whether this selector, or each in a list of them, can be in a `css-display-none` rule.
     public static func isValidWebKitSelector(_ selector: String) -> Bool { check(selector).isValid }
 
-    /// True when `selector` is valid and uses only long-standing pseudo-classes, so it can share a
-    /// `css-display-none` rule with other selectors. WebKit drops the whole rule when one selector in it
-    /// fails to parse, so newer syntax such as `:has()` gets a rule of its own.
-    public static func isChunkSafe(_ selector: String) -> Bool {
-        let check = check(selector)
-        return check.isValid && check.isChunkSafe
-    }
-
-    private static func check(_ selector: String) -> (isValid: Bool, isChunkSafe: Bool) {
+    /// Whether the selector is valid, and whether it uses only long-standing pseudo-classes, so that it can share a `css-display-none` rule
+    /// with others. WebKit drops the whole rule when one selector in it fails to parse, so newer syntax such as `:has()` gets a rule of its own.
+    static func check(_ selector: String) -> (isValid: Bool, isChunkSafe: Bool) {
         selector.withBytes { bytes in
             let text = bytes.extracting(bytes.trimmed)
             guard text.count <= 4_096, text.allSatisfy({ $0 >= 0x20 && $0 != 0x7F }) else { return (false, false) }

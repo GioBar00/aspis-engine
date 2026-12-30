@@ -15,34 +15,25 @@ public struct CompiledSlotPayload: Sendable, Equatable {
 
     /// An empty list becomes the harmless sentinel rule: Safari rejects an empty array.
     public init(slot: ContentBlockerSlot, rules: [SafariContentBlockerRule], overflowCount: Int = 0) {
-        self.slot = slot
-        isSentinelOnly = rules.isEmpty || rules == [.inertSentinel]
-        ruleCount = isSentinelOnly ? 0 : rules.count
-        self.overflowCount = overflowCount
-        jsonData = Self.encoded(rules.isEmpty ? [.inertSentinel] : rules)
-        sha256 = jsonData.sha256Hex
+        self.init(slot: slot, rules: rules.map { WrittenRule($0) }, overflowCount: overflowCount)
     }
 
-    /// The rules as Safari reads them, written on all cores: a full blocker has 150,000 of them.
-    public static func encoded(_ rules: [SafariContentBlockerRule]) -> Data {
-        let size = 8_192
-        let parts = stride(from: 0, to: rules.count, by: size).map { rules[$0..<min($0 + size, rules.count)] }
-            .concurrentMap { part in
-                var json = JSONWriter(into: [UInt8]())
-                json.array { json in
-                    for rule in part { rule.write(to: &json) }
-                }
-                // Without the brackets, because the parts become one list.
-                return json.sink[1..<json.sink.count - 1]
-            }
-        var data = Data(capacity: parts.reduce(2) { $0 + $1.count + 1 })
-        data.append(UInt8(ascii: "["))
-        for (number, part) in parts.enumerated() {
-            if number > 0 { data.append(UInt8(ascii: ",")) }
-            data.append(contentsOf: part)
+    init(slot: ContentBlockerSlot, rules: [WrittenRule], overflowCount: Int) {
+        let sentinel = WrittenRule(.inertSentinel)
+        self.slot = slot
+        isSentinelOnly = rules.isEmpty || rules == [sentinel]
+        ruleCount = isSentinelOnly ? 0 : rules.count
+        self.overflowCount = overflowCount
+
+        var json = Data(capacity: rules.reduce(sentinel.byteCount + 1) { $0 + $1.byteCount })
+        json.append(.openBracket)
+        for rule in rules.isEmpty ? [sentinel] : rules {
+            if json.count > 1 { json.append(.comma) }
+            json.append(contentsOf: rule.json.utf8)
         }
-        data.append(UInt8(ascii: "]"))
-        return data
+        json.append(.closeBracket)
+        jsonData = json
+        sha256 = json.sha256Hex
     }
 }
 

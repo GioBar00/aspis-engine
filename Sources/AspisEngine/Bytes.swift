@@ -16,13 +16,18 @@ extension String {
         return try text.withUTF8 { try body(Span(_unsafeElements: $0)) }
     }
 
+    /// Whether this text is in it, compared byte by byte. `contains("()")` compares characters, which takes far longer.
+    func containsText(_ text: String) -> Bool {
+        withBytes { bytes in bytes.indices.contains { bytes.has(text, at: $0) } }
+    }
+
     init(_ bytes: Bytes) {
         self = bytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
     }
 }
 
 extension UInt8 {
-    static let space = UInt8(ascii: " "), lineFeed = UInt8(ascii: "\n"), carriageReturn = UInt8(ascii: "\r")
+    static let space = UInt8(ascii: " "), tab = UInt8(ascii: "\t"), lineFeed = UInt8(ascii: "\n"), carriageReturn = UInt8(ascii: "\r")
     static let hash = UInt8(ascii: "#"), at = UInt8(ascii: "@"), dollar = UInt8(ascii: "$")
     static let questionMark = UInt8(ascii: "?"), exclamationMark = UInt8(ascii: "!"), ampersand = UInt8(ascii: "&"), equals = UInt8(ascii: "=")
     static let slash = UInt8(ascii: "/"), backslash = UInt8(ascii: "\\"), bar = UInt8(ascii: "|"), caret = UInt8(ascii: "^")
@@ -37,6 +42,7 @@ extension UInt8 {
     var isASCII: Bool { self < 0x80 }
     var isDigit: Bool { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(self) }
     var isLowercaseLetter: Bool { (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(self) }
+    var isLetter: Bool { (self | 0x20).isLowercaseLetter }
 }
 
 extension Span where Element == UInt8 {

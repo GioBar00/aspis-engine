@@ -113,15 +113,14 @@ public struct SafariContentBlockerRule: Codable, Equatable, Sendable, Hashable {
 }
 
 extension SafariContentBlockerRule {
+    /// The rule as it is in the file of a blocker.
+    public var json: String { WrittenRule(self).json }
+
     /// How many bytes the rule takes in the file of a blocker, with the comma after it.
-    public var byteCount: Int {
-        var json = JSONWriter(into: ByteCounter())
-        write(to: &json)
-        return json.sink.count + 1
-    }
+    public var byteCount: Int { WrittenRule(self).byteCount }
 
     /// The keys are in the order of the alphabet, so that the same rules are always the same file.
-    func write(to json: inout JSONWriter<some ByteSink>) {
+    func write(to json: inout JSONWriter) {
         json.object { json in
             json.key("action")
             json.object { json in

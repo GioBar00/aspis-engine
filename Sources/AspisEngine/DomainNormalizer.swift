@@ -181,20 +181,10 @@ public enum DomainNormalizer {
     /// Validates a bare line from a plain-domain list (e.g., Peter Lowe's plain domain format),
     /// rejecting URL syntax, IPv4 addresses, and common non-TLD web asset filenames (`ad.js`, `pixel.png`).
     public static func normalizePlainDomainLine(_ line: String) -> String? {
-        guard !line.containsAny(of: "/*^$|@: \t"),
-              line.containsAny(of: ".")
-        else {
-            return nil
-        }
-        guard let domain = normalizeDomain(line) else {
-            return nil
-        }
-        if let lastDot = domain.lastIndex(of: ".") {
-            let tld = String(domain[domain.index(after: lastDot)...])
-            if nonTLDFileExtensions.contains(tld) {
-                return nil
-            }
-        }
+        // White space around it would do no harm to `normalizeDomain`.
+        guard !line.utf8.contains(where: { $0 == .space || $0 == .tab }), let domain = normalizeDomain(line),
+              let ending = domain.split(separator: ".").last, !nonTLDFileExtensions.contains(String(ending))
+        else { return nil }
         return domain
     }
 
