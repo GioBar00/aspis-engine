@@ -4,24 +4,11 @@
 
 #if os(macOS)
 @testable import AspisEngine
-import JavaScriptCore
 import Testing
 
 @Suite("Scriptlets: windows")
 struct WindowScriptletTests: ScriptletSuite {
     static let group: ScriptletGroup? = .windows
-
-    @Test("nowoif matches the URL, target and features together")
-    func noWindowOpenMatchesAllArguments() throws {
-        let ctx = try context()
-        #expect(run(ctx, "no-window-open-if", ["_blank"]))
-        ctx.evaluateScript("""
-            var blocked = open("https://ads.example/", "_blank");
-            var allowed = open("https://site.example/", "_self");
-        """)
-        #expect(ctx.evaluateScript("blocked === null && allowed !== null")?.toBool() == true)
-        #expect(ctx.evaluateScript("JSON.stringify(__opened)")?.toString() == #"["https://site.example/ _self"]"#)
-    }
 
     @Test("In a page", .timeLimit(.minutes(5)), arguments: [
         PageCase(

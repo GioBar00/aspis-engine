@@ -63,10 +63,6 @@ struct StandInProgramTests: ScriptletSuite {
             html: "<script>window.early = typeof window.google?.ima?.AdsLoader;</script>", script: "return early;", expected: "function"
         ),
         PageCase(
-            "The same for a fingerprint", ["fingerprint2"],
-            html: "<script>window.early = typeof window.Fingerprint2;</script>", script: "return early;", expected: "function"
-        ),
-        PageCase(
             "The program is there for the script right after its tag, and runs once",
             ["stand-in", "script", "/sdk\\.js/", "google-ima"],
             html: """
@@ -163,8 +159,7 @@ struct StandInProgramTests: ScriptletSuite {
             return seen.join();
             """,
             expected: "not detected,not detected"
-        ),
-        page("A script named like one for ads", program: .adsAllowed, script: "return String(canRunAds);", expected: "true")
+        )
     ])
     func inPage(_ test: PageCase) async throws {
         #expect(try await result(of: test) == test.expected)

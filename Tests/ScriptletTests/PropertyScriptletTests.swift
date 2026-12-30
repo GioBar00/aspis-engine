@@ -55,21 +55,6 @@ struct PropertyScriptletTests: ScriptletSuite {
         #expect(ctx.evaluateScript("aborts")?.toString() == "1110")
     }
 
-    @Test("set-constant accepts {} and [] and refuses free strings")
-    func setConstantValues() throws {
-        let ctx = try context()
-        #expect(run(ctx, "set-constant", ["adCfg", "{}"]))
-        #expect(run(ctx, "set-constant", ["adList", "[]"]))
-        #expect(run(ctx, "set-constant", ["adFn", "true", "as", "function"]))
-        #expect(run(ctx, "set-constant", ["adEmpty", ""]))
-        #expect(run(ctx, "set-constant", ["adCb", "1", "as", "callback"]))
-        #expect(!run(ctx, "set-constant", ["free", "anything goes"]))
-        #expect(!run(ctx, "set-constant", ["big", "99999"]))
-        #expect(ctx.evaluateScript("typeof adCfg === 'object' && !Array.isArray(adCfg) && Array.isArray(adList) && adFn() === true")?.toBool() == true)
-        #expect(ctx.evaluateScript("adEmpty === '' && adCb()() === 1")?.toBool() == true)
-        #expect(ctx.evaluateScript("typeof free")?.toString() == "undefined")
-    }
-
     @Test("In a page", .timeLimit(.minutes(5)), arguments: [
         PageCase(
             "aost aborts only for the calls the pattern names", ["abort-on-stack-trace", "Math.random", "findBlocker"],

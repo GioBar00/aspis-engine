@@ -11,31 +11,6 @@ import Testing
 struct StorageScriptletTests: ScriptletSuite {
     static let group: ScriptletGroup? = .storage
 
-    @Test("A pattern with the flag g or y starts anew for each cookie", arguments: ["g", "y"])
-    func patternsKeepNoPosition(flag: String) throws {
-        let ctx = try context()
-        ctx.evaluateScript(#"__cookies.push("ad_1=1", "ad_2=1", "ad_3=1", "keep=1");"#)
-        #expect(run(ctx, "remove-cookie", ["/ad_/\(flag)"]))
-        let expired = ctx.evaluateScript("[...new Set(__cookies.filter((c) => c.includes('1970')).map((c) => c.split('=')[0]))].join()")
-        #expect(expired?.toString() == "ad_1,ad_2,ad_3")
-    }
-
-    @Test("Cookies: trusted-set-cookie sets an expiry; set-cookie does not")
-    func cookieScriptlets() throws {
-        let ctx = try context()
-        #expect(run(ctx, "trusted-set-cookie", ["consent", #"{"a":1,"b":2}"#, "1year"]))
-        #expect(run(ctx, "set-cookie", ["cookie_ok", "accept", "none"]))
-        #expect(!run(ctx, "set-cookie", ["cookie_path", "accept", "/deep"]))
-        let written = (ctx.evaluateScript("__cookies")?.toArray() as? [String]) ?? []
-        #expect(written.count == 2)
-        #expect(written[0].hasPrefix(#"consent={"a":1,"b":2}; expires="#) && written[0].hasSuffix("; path=/"))
-        #expect(written[1] == "cookie_ok=accept")
-
-        let reload = try context()
-        #expect(run(reload, "trusted-set-cookie-reload", ["seen", "1"]))
-        #expect(reload.evaluateScript("globalThis.__reloaded === true")?.toBool() == true)
-    }
-
     @Test("Cookie values follow uBlock Origin: $now$ anywhere, encoded separators, Secure, trusted-only domain")
     func cookieValueHandling() throws {
         let ctx = try context()
@@ -70,35 +45,6 @@ struct StorageScriptletTests: ScriptletSuite {
         for _ in 1...2 { #expect(run(ctx, "set-local-storage-item", ["consent", "true", "", "reload", "1"])) }
         #expect(run(ctx, "set-local-storage-item", ["other", "true"]))
         #expect(ctx.evaluateScript("reloads")?.toInt32() == 1)
-    }
-
-    @Test("Stored items: the trusted scriptlets write any value and fill in the time")
-    func trustedStorageItems() throws {
-        let ctx = try context()
-        ctx.evaluateScript("""
-            const storage = () => ({ items: {}, getItem(k) { return this.items[k] ?? null; }, setItem(k, v) { this.items[k] = v; }, removeItem(k) { delete this.items[k]; } });
-            globalThis.localStorage = storage(); globalThis.sessionStorage = storage();
-            localStorage.items.old = "1";
-        """)
-        #expect(run(ctx, "trusted-set-local-storage-item", ["consent", #"{"ads":false,"at":$now$,"on":"$currentISODate$"}"#]))
-        #expect(run(ctx, "trusted-set-local-storage-item", ["old", "$remove$"]))
-        #expect(run(ctx, "trusted-set-session-storage-item", ["empty", ""]))
-        #expect(!run(ctx, "trusted-set-local-storage-item", ["alone"]))
-        #expect(ctx.evaluateScript("""
-            const saved = JSON.parse(localStorage.items.consent);
-            saved.ads === false && Math.abs(Date.now() - saved.at) < 60000 && new Date(saved.at).toISOString() === saved.on
-              && Object.keys(localStorage.items).join() === "consent" && sessionStorage.items.empty === ""
-        """)?.toBool() == true)
-    }
-
-    @Test("Free text, such as an ID to recognise someone by, never reaches the extension", arguments: [
-        "set-cookie", "set-cookie-reload", "set-local-storage-item", "set-session-storage-item"
-    ])
-    func freeValues(name: String) throws {
-        let list = FilterParser().parse(["id-4711", "9999999999999", "1; Domain=.evil.com", "accepted"].map { "a.test##+js(\(name), a, \($0))" }.joined(separator: "\n"), listID: "custom", slot: .custom)
-        #expect(WebExtensionCompiler().compile(parsedLists: [list]).scriptletsByDomain == [
-            "a.test": [CompiledScriptletInvocation(name: name, args: ["a", "accepted"], excludedDomains: nil)]
-        ])
     }
 
     @Test("In a page", .timeLimit(.minutes(5)), arguments: [

@@ -27,7 +27,7 @@ let package = Package(
         .target(name: "AspisPageScriptlets", resources: [.copy("page-scriptlets.js")]),
         // Helpers for tests that load pages or compile rules in the real WebKit.
         .target(name: "AspisWebKitTesting"),
-        .testTarget(name: "AspisEngineTests", dependencies: ["AspisEngine", "AspisWebKitTesting"]),
+        .testTarget(name: "AspisEngineTests", dependencies: ["AspisEngine", "AspisWebKitTesting"], exclude: ["CompiledRules.txt"]),
         .testTarget(name: "ScriptletTests", dependencies: ["AspisEngine", "AspisPageScriptlets", "AspisWebKitTesting"])
     ]
 )

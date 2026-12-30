@@ -8,15 +8,17 @@ You need Xcode 26 or later, or its command line tools. The tests take a few seco
 swift test
 ```
 
-`ASPIS_REAL_LISTS_DIR=FOLDER swift test --filter RealWebKit` also compiles the filter lists in a folder of yours, as `.txt` files.
+`ASPIS_REAL_LISTS_DIR=FOLDER swift test --filter RealWebKit` compiles the filter lists in a folder of yours instead, as `.txt` files.
 
 ## What to know about the code
 
 - **It loads, stores and shows nothing**, and knows no settings. Whoever uses it hands over text and gets rules.
 - **Never run code from a filter list.** Lists choose a scriptlet by name and give it values.
 - **A list may be broken or hostile.** Whatever the text, the engine must not crash or stand still, and must not make a rule that reaches further than its author meant. Leave a rule out if in doubt, and give the reason in the report.
-- **When the compiled rules change**, a test fails. If you meant to change them, raise `RuleCompilerRevision.current` and copy the new fingerprint into the test, so that apps
-  compile their lists again.
+- **When the compiled rules change**, a test fails. If you meant to change them, raise `RuleCompilerRevision.current`, so that apps compile their
+  lists again, and run `ASPIS_WRITE_COMPILED_RULES=1 swift test --filter CompiledRules`. The difference in `Tests/AspisEngineTests/CompiledRules.txt` shows what changed.
+- **A new kind of rule** gets a line in that file, not a test: delete what is below the line's section and run the same command. What must do nothing goes under "Left out",
+  where the test allows no output. Write a test only for a problem that would reach someone and that neither the compiler nor another test would show.
 - Say in `CHANGELOG.md` in a line what changes for whoever uses the engine.
 
 **A new scriptlet** goes into the group that does this kind of work: an entry in its Swift file (`Sources/AspisEngine/Scriptlets/ScriptletGroup+….swift`), a function in the

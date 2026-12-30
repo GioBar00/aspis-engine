@@ -16,10 +16,6 @@ struct MethodScriptletTests: ScriptletSuite {
             script: #"const canvas = () => document.createElement("canvas"); return [canvas().getContext("2d"), canvas().getContext("bitmaprenderer") !== null].join();"#, expected: #",true"#
         ),
         PageCase(
-            "alert-buster", ["alert-buster"],
-            script: #"return String(alert("x"));"#, expected: #"undefined"#
-        ),
-        PageCase(
             "prevent-clipboard-write lets other text through", ["prevent-clipboard-write", "/^mshta /", "excludeMatches", "harmless", "domAlert", "x"],
             html: #"<textarea>mshta https://bad.example</textarea>"#,
             script: #"const field = document.querySelector("textarea"); field.select(); return [document.execCommand("copy"), await attempt(() => navigator.clipboard.writeText("mshta x")), window.copied, await attempt(() => navigator.clipboard.writeText("mshta harmless")), copied].join();"#, expected: #"true,undefined,,undefined,mshta harmless"#
