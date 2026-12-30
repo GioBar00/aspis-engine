@@ -24,6 +24,9 @@ struct WrittenRule: Hashable, Sendable {
     /// How many bytes it takes in the file of a blocker, with the comma after it.
     var byteCount: Int { json.utf8.count + 1 }
 
+    /// Whether a full blocker may be cut after this rule. The same on every device and at every start, unlike `hash`.
+    var marksCut: Bool { json.utf8.reduce(0x811c_9dc5 as UInt32) { ($0 ^ UInt32($1)) &* 0x0100_0193 } % 1_024 == 0 }
+
     static func == (one: Self, other: Self) -> Bool { one.hash == other.hash && one.json == other.json }
     func hash(into hasher: inout Hasher) { hasher.combine(hash) }
 }

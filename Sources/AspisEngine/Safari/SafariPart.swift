@@ -3,6 +3,12 @@
 // Part of Aspis. Additional terms (credit, name and icon, app stores): COPYRIGHT.md
 import AspisRuleSlots
 
+/// An exception for loads. It can only lift blocks that are about its host, or about none.
+struct NetworkException: Hashable, Sendable {
+    let rule: WrittenRule
+    let host: String?
+}
+
 /// What becomes of some rules of a list. One core makes it without looking at any other rule, so all cores work at once.
 struct SafariPart: Sendable {
     /// The rules it is made from.
@@ -12,15 +18,23 @@ struct SafariPart: Sendable {
         case hiding(ArraySlice<CosmeticRule>)
     }
 
-    /// What applies across all lists.
+    /// What applies across lists: across all of them, or for someone's own rules only across those.
     struct Exceptions: Sendable {
         let badFilters: BadFilters
         let hiding: HidingExceptions
         /// Websites that `$specifichide` and `$elemhide` spare. The order of the rules cannot do that without lifting the blocks before them.
         let sitesWithoutHides: SiteIndex
+
+        /// - Parameter sites: Those without hides besides what the lists say.
+        init(_ lists: [ParsedFilterList], badFilters: BadFilters, cosmetic: CosmeticFilteringExceptions, sitesWithoutHides sites: [String] = []) {
+            self.badFilters = badFilters
+            hiding = HidingExceptions(lists)
+            sitesWithoutHides = SiteIndex(cosmetic.specificHosts.union(sites))
+        }
     }
 
     let slot: ContentBlockerSlot
+    let isOwn: Bool
     let exceptions: Exceptions
     /// Whether Safari can tell pages and frames apart by the kind of file (`child-document`).
     let knowsFrames: Bool
@@ -30,10 +44,13 @@ struct SafariPart: Sendable {
     private(set) var blockedHosts: BlockedHosts?
 
     var blocks: [WrittenRule] = []
+    /// For `SafariBlocker.lightSlot`: the lists' blocks that name no host, and the hosts of all others, or nil for one of someone's own.
+    var looseBlocks: [WrittenRule] = []
+    var hostsOfBlocks: [String?] = []
     var importantBlocks: [WrittenRule] = []
     var exceptedBlocks: [ExceptedBlock] = []
     /// `@@` rules, for loads and for whole pages.
-    var networkExceptions: [WrittenRule] = []
+    var networkExceptions: [NetworkException] = []
     var pageExceptions: [WrittenRule] = []
     var hides: [(scope: HidingScope, hide: Hide)] = []
     var names: [DNSNames.Entry] = []
@@ -42,6 +59,7 @@ struct SafariPart: Sendable {
 
     init(_ source: Source, of list: ParsedFilterList, exceptions: Exceptions, blockedHosts: BlockedHosts?, knowsFrames: Bool) {
         slot = list.slot
+        isOwn = list.isOwn
         exemptsWholePages = list.exemptsWholePages
         self.blockedHosts = blockedHosts
         self.exceptions = exceptions
@@ -74,6 +92,15 @@ struct SafariPart: Sendable {
 
     /// Blocks a host whole. A block that covers others takes the place of the first of them, so that a full blocker does not lose both.
     mutating func block(_ host: String) {
-        blocks.append(written(.init(trigger: .init(urlFilter: WebKitRegexTranslator.regexForDomain(host)), action: .init(type: .block))))
+        append(written(.init(trigger: .init(urlFilter: WebKitRegexTranslator.regexForDomain(host)), action: .init(type: .block))), on: host)
+    }
+
+    /// - Parameter host: The one that the block is about, with those below it.
+    mutating func append(_ block: WrittenRule, on host: @autoclosure () -> String?) {
+        guard slot == SafariBlocker.lightSlot else { return blocks.append(block) }
+        let host = host()
+        if host == nil, !isOwn { return looseBlocks.append(block) }
+        blocks.append(block)
+        hostsOfBlocks.append(host)
     }
 }

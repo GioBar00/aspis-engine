@@ -27,6 +27,8 @@ struct HidingScope: Hashable, Comparable, Sendable {
     let frame: Frame?
     /// As in `unless-domain`, which looks at the top page.
     let unlessDomain: [String]
+    /// Whether someone hides it themselves, and only on named websites. Those rules have a place of their own.
+    var isOwn = false
 
     init(name: String = "", frame: Frame? = nil, unless names: some Collection<String>) {
         self.name = name
@@ -99,7 +101,10 @@ extension SafariPart {
         if rule.sites == .everywhere, exception == nil {
             hides.append((HidingScope(unless: []), hide))
         } else {
-            for scope in scopes(for: rule.sites, exception: exception ?? .init()) { hides.append((scope, hide)) }
+            for var scope in scopes(for: rule.sites, exception: exception ?? .init()) {
+                scope.isOwn = isOwn && scope.frame != nil
+                hides.append((scope, hide))
+            }
         }
     }
 
@@ -156,6 +161,8 @@ struct HidingRules: Sendable {
     private(set) var generic: [WrittenRule] = []
     /// For named sites.
     private(set) var specific: [WrittenRule] = []
+    /// Those someone hides themselves on named sites.
+    private(set) var own: [WrittenRule] = []
 
     init(_ parts: [SafariPart], maxSelectors: Int, maxBytes: Int) {
         var groups: [HidingScope: [Hide]] = [:]
@@ -163,7 +170,7 @@ struct HidingRules: Sendable {
         let sorted = groups.sorted { $0.key < $1.key }
         let rules = sorted.concurrentMap(chunk: 256) { Self.rules(for: $0.value, in: $0.key, maxSelectors: maxSelectors, maxBytes: maxBytes) }
         for (group, rules) in zip(sorted, rules) {
-            if group.key.frame == nil { generic += rules } else { specific += rules }
+            if group.key.isOwn { own += rules } else if group.key.frame == nil { generic += rules } else { specific += rules }
         }
     }
 

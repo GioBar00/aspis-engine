@@ -81,11 +81,11 @@ extension SafariPart {
                         if loads.isPageException {
                             pageExceptions.append(native)
                         } else if rule.isException {
-                            networkExceptions.append(native)
+                            networkExceptions.append(.init(rule: native, host: WebKitRegexTranslator.anchoredHost(of: rule.pattern, hasEnd: true)))
                         } else if rule.isImportant {
                             importantBlocks.append(native)
                         } else {
-                            blocks.append(native)
+                            append(native, on: WebKitRegexTranslator.anchoredHost(of: rule.pattern, hasEnd: true))
                         }
                     }
                 }

@@ -12,6 +12,10 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0.0 every ne
   lists is a fifth smaller: 170 instead of 210 MB. `SafariRuleCompiler(knowsFrames:)` chooses between the two forms.
 - `@@||example.com/shop/$document` turns off everything on these pages, as `@@||example.com^$document` does for a whole website. Until now it only let them open.
   In uBlock Origin's own lists (`ublock-…`), both only let the page open, as they do there.
+- What someone hides themselves on a website stays hidden, whatever the lists except there. Their own rules are the last to be lost when all blockers are full.
+- The custom blocker only has the exceptions that its blocks need: 859 instead of 4,538 rules with 12 usual lists. Safari makes it in a third of the time, which it
+  has to do for each part someone hides. `SafariRuleCompiler.endOfCustomBlocker(for:)` is what changes then, so an app needs no list for it.
+- One more rule in a full blocker mostly changes only that one, and no longer those that take its last blocks.
 - The report names each procedural selector that is left out, and procedural and scriptlet rules whose only websites cannot be read.
 - `##svg|a` and `:lang("en)` are left out. Safari does not know such selectors, and would drop others with them.
 - `SafariContentBlockerRule.json` is a rule as Safari reads it, in place of `CompiledSlotPayload.encoded`.

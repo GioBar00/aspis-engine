@@ -22,15 +22,32 @@ struct ProceduralRules {
         case sites([(site: String, rules: [CompiledProceduralRule])])
     }
 
-    /// - Parameter exemptSites: Those without any procedural rule.
-    /// - Parameter hideExceptions: `@@||host^$generichide` turns off the generic rules on `host`, `$specifichide` the site-specific ones, and
-    ///   `$elemhide` both. Other patterns cannot be told apart by host here.
-    init(_ lists: [ParsedFilterList], exemptSites: Set<String>, hideExceptions: CosmeticFilteringExceptions) {
-        let rules = lists.flatMap(\.proceduralRules)
-        let exceptions = Self.exceptions(in: rules.lazy.filter(\.isException))
+    init(_ lists: [ParsedFilterList], badFilters: BadFilters, exemptSites: Set<String>) {
+        let hideExceptions = CosmeticFilteringExceptions(lists, badFilters: badFilters)
         let sitesWithoutGeneric = exemptSites.union(hideExceptions.genericHosts)
+        add(
+            lists.filter { !$0.isOwn }, exceptions: lists,
+            sitesWithoutGeneric: sitesWithoutGeneric, sitesWithoutSpecific: exemptSites.union(hideExceptions.specificHosts)
+        )
+
+        // What someone hides themselves on a website stays hidden, whatever the lists except.
+        let own = lists.filter(\.isOwn), ownBadFilters = BadFilters(own)
+        let ownSitesWithoutSpecific = CosmeticFilteringExceptions(own, badFilters: ownBadFilters).specificHosts
+            .union(WebExtensionCompiler.exemptSites(in: own, badFilters: ownBadFilters))
+        add(own, exceptions: own, sitesWithoutGeneric: sitesWithoutGeneric, sitesWithoutSpecific: ownSitesWithoutSpecific)
+    }
+
+    /// - Parameter exceptionLists: Those whose `#@#` rules count.
+    /// - Parameter sitesWithoutGeneric: Without the rules for every website, for example because of `@@||host^$generichide`. Other patterns cannot
+    ///   be told apart by host here.
+    /// - Parameter sitesWithoutSpecific: Without the rules for named websites, because of `$specifichide` or `$document`.
+    private mutating func add(
+        _ lists: [ParsedFilterList], exceptions exceptionLists: [ParsedFilterList], sitesWithoutGeneric: Set<String>, sitesWithoutSpecific: Set<String>
+    ) {
+        let rules = lists.flatMap(\.proceduralRules)
+        let exceptions = Self.exceptions(in: exceptionLists.lazy.flatMap(\.proceduralRules).filter(\.isException))
         let sortedSitesWithoutGeneric = sitesWithoutGeneric.sortedOrNil
-        let sitesWithoutSpecific = SiteExceptions(exemptSites.union(hideExceptions.specificHosts))
+        let sitesWithoutSpecific = SiteExceptions(sitesWithoutSpecific)
 
         let outcomes = rules.filter { !$0.isException }.concurrentMap(chunk: 32) { rule -> Outcome in
             let exception = exceptions[rule.selector]

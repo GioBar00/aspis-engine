@@ -63,9 +63,7 @@ public struct WebExtensionCompiler: Sendable {
 
         // 2. What scripts in the page do
         let scriptlets = SiteScriptlets(parsedLists, badFilters: badFilters, exemptSites: SiteExceptions(exemptSites), trustedListIDs: trustedListIDs)
-        let procedural = ProceduralRules(
-            parsedLists, exemptSites: exemptSites, hideExceptions: CosmeticFilteringExceptions(parsedLists, badFilters: badFilters)
-        )
+        let procedural = ProceduralRules(parsedLists, badFilters: badFilters, exemptSites: exemptSites)
 
         // 3. `$removeparam` as MV3 declarativeNetRequest
         let normalizedAllowlist = allowlistedDomains.compactMap {
@@ -96,7 +94,7 @@ public struct WebExtensionCompiler: Sendable {
         ).stamped(now)
     }
 
-    private static func exemptSites(in lists: [ParsedFilterList], badFilters: BadFilters) -> Set<String> {
+    static func exemptSites(in lists: [ParsedFilterList], badFilters: BadFilters) -> Set<String> {
         Set(lists.lazy.filter(\.exemptsWholePages).flatMap(\.networkRules).filter { rule in
             rule.isPageException && !rule.isBadFilter && !rule.isRegex && rule.loadType == nil && rule.sites == .everywhere && rule.modifiers.isEmpty
                 && !badFilters.cancels(rule)

@@ -1,4 +1,4 @@
-revision 19
+revision 20
 
 # Which addresses a block is about
 > ||host.example^
@@ -199,10 +199,10 @@ ads {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+:/
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["child-document"],"url-filter":"^[^:]+://+([^/]+\\.)?shop\\.example/pay/"}}
 ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?must\\.example[:/]"}}
 ads {"action":{"selector":".specific","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^/]+\\.)?site\\.example[:/]"}}
-ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?opened\\.example[:/]"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*checkout.example"],"url-filter":".*"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-top-url":["^[^:]+://+([^/]+\\.)?shop\\.example/pay/"],"url-filter":".*"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["top-document"],"url-filter":"/pay/open"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?opened\\.example[:/]"}}
 ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
 privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?blocked\\.example[:/]"}}
 privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?player\\.example[:/]"}}
@@ -214,6 +214,7 @@ privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["
 privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
 security {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
 annoyances {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?opened\\.example[:/]"}}
 custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
 dns blocks must.example
 dns allows blocked.example
@@ -280,11 +281,7 @@ privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*sho
 privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^/]+\\.)?mine\\.example[:/]"}}
 privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?must\\.example[:/]"}}
 custom {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?mine\\.example[:/]"}}
-custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*video.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?player\\.example/sdk\\.js"}}
-custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^/]+\\.)?cdn\\.parent\\.example[:/]"}}
-custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^/]+\\.)?sub\\.listed\\.example[:/]"}}
 custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^/]+\\.)?mine\\.example[:/]"}}
-custom {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?must\\.example[:/]"}}
 dns blocks hides.example
 dns blocks listed.example
 dns blocks mine.example
@@ -892,3 +889,49 @@ left out scriptlets 9
 > ||t.example^$urlskip=?url
 left out scriptlets 12
 left out unsupportedModifier 1
+
+# What someone hides themselves stays hidden, whatever the lists except
+> @@||hidden.example^$elemhide
+> @@||hidden.example^$document
+> hidden.example#@#.mine
+> ! list: privacy-list
+> @@||hidden.example^$document
+> ! list: user-custom-rules
+> hidden.example##.mine
+> hidden.example##.mine:has-text(Ad)
+> @@||own.example^$document
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?hidden\\.example[:/]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*hidden.example"],"url-filter":".*"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["top-document"],"url-filter":"^[^:]+://+([^/]+\\.)?hidden\\.example[:/]"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*hidden.example"],"url-filter":".*"}}
+custom {"action":{"selector":".mine","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^/]+\\.)?hidden\\.example[:/]"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*own.example"],"url-filter":".*"}}
+dns allows hidden.example
+dns allows own.example
+proceduralByDomain hidden.example {"baseSelector":".mine","raw":"##.mine:has-text(Ad)","steps":[{"arg":"Ad","op":"has-text"}]}
+
+# Someone's own blocker only carries the exceptions for its hosts, and loose blocks of lists go elsewhere
+> ! list: easylist
+> ||ads.example^$script
+> @@||cdn.shop.example/ok.js
+> @@||other.example/ok.js
+> @@/ok.js$script
+> ! list: ublock-unbreak
+> /loose/ad.
+> *$image,denyallow=ok.example,domain=site.example
+> ! list: user-custom-rules
+> ||shop.example^$image
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^/]+\\.)?ads\\.example[:/]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?cdn\\.shop\\.example/ok\\.js"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?other\\.example/ok\\.js"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"/ok\\.js"}}
+privacy {"action":{"type":"block"},"trigger":{"if-domain":["*site.example"],"resource-type":["image"],"url-filter":".*"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*site.example"],"resource-type":["image"],"url-filter":"^[^:]+://+([^/]+\\.)?ok\\.example[:/]"}}
+privacy {"action":{"type":"block"},"trigger":{"resource-type":["child-document","fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"/loose/ad\\."}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*moved-custom.aspis-noop.invalid"],"url-filter":"^[^:]+:"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?cdn\\.shop\\.example/ok\\.js"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?other\\.example/ok\\.js"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"/ok\\.js"}}
+custom {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"^[^:]+://+([^/]+\\.)?shop\\.example[:/]"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^/]+\\.)?cdn\\.shop\\.example/ok\\.js"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"/ok\\.js"}}

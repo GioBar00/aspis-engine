@@ -21,6 +21,9 @@ public struct ParsedFilterList: Sendable {
     /// How many rules were left out, and why.
     public internal(set) var skipped: [SkipReason: Int] = [:]
 
+    /// Whether someone wrote these rules in Aspis. No exception of a list lifts what they hide on a website.
+    var isOwn: Bool { listID == Self.ownRulesID }
+
     /// Whether `@@||example.com^$document` turns off everything on these pages. In uBlock Origin's own lists it only lets the pages open.
     var exemptsWholePages: Bool { !listID.hasPrefix("ublock-") }
 
