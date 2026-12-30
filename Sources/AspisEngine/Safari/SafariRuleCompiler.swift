@@ -39,20 +39,24 @@ public struct SafariRuleCompiler: Sendable {
         paused: [ContentBlockerSlot: [String]] = [:],
         now: Date = .now
     ) -> CompilationOutput {
-        // 1. What applies across all lists: `$badfilter`, and the exceptions from hiding rules
+        // 1. What applies across all lists: `$badfilter`, and the exceptions from hiding rules. For someone's own rules only their own count, and
+        // these come first, because a full blocker gives away its last blocks.
+        let ownLists = parsedLists.filter(\.isOwn), lists = ownLists + parsedLists.filter { !$0.isOwn }
         let slots = ContentBlockerSlot.allCases
         let badFilters = BadFilters(parsedLists)
         let hideExceptions = CosmeticFilteringExceptions(parsedLists, badFilters: badFilters)
-        let exceptions = SafariPart.Exceptions(
-            badFilters: badFilters,
-            hiding: HidingExceptions(parsedLists),
-            sitesWithoutHides: SiteIndex(hideExceptions.specificHosts.union(Self.consentPages(in: parsedLists)))
-        )
+        let exceptions = SafariPart.Exceptions(parsedLists, badFilters: badFilters, cosmetic: hideExceptions, sitesWithoutHides: Self.consentPages(in: parsedLists))
+        let ownBadFilters = BadFilters(ownLists)
+        let ownExceptions = SafariPart.Exceptions(ownLists, badFilters: ownBadFilters, cosmetic: .init(ownLists, badFilters: ownBadFilters))
 
         // 2. Each rule by itself, on all cores
         let blockedHosts = BlockedHosts.bySlot(parsedLists, badFilters: badFilters)
-        let parts = parsedLists.flatMap { list in SafariPart.sources(of: list).map { (list, $0) } }
-            .concurrentMap { list, source in SafariPart(source, of: list, exceptions: exceptions, blockedHosts: blockedHosts[list.slot], knowsFrames: knowsFrames) }
+        let parts = lists.flatMap { list in SafariPart.sources(of: list).map { (list, $0) } }
+            .concurrentMap { list, source in
+                SafariPart(
+                    source, of: list, exceptions: list.isOwn ? ownExceptions : exceptions, blockedHosts: blockedHosts[list.slot], knowsFrames: knowsFrames
+                )
+            }
 
         // 3. The parts put together, without repeats. The blockers do not depend on each other here.
         let genericHosts = hideExceptions.genericHosts
@@ -71,7 +75,9 @@ public struct SafariRuleCompiler: Sendable {
         var ownLimit = limit
         // Always the same for the paused websites, or pausing one would move other blocks, and Safari would load more blockers again.
         ownLimit.bytes = min(maxBytesPerSlot - maxBytesPerSlot / 50, limit.bytes - (maxBytesPerSlot - limit.bytes))
-        for rules in [shared.sitesWithoutGenericHides, shared.networkExceptions.elements, shared.pageExceptions.elements] { ownLimit.reserve(rules) }
+        for rules in [
+            shared.sitesWithoutGenericHides, shared.networkExceptions.elements.map(\.rule), shared.pageExceptions.elements, shared.ownPageExceptions.elements
+        ] { ownLimit.reserve(rules) }
         var blockers = merged
         SafariBlocker.spreadBlocks(in: &blockers, limit: ownLimit, paused: paused)
 
@@ -104,6 +110,19 @@ public struct SafariRuleCompiler: Sendable {
             dnsDomains: names.blocked,
             dnsAllowedDomains: names.allowed
         )
+    }
+
+    /// The end of the custom blocker's file before the rule for the paused websites, as `compile` writes it: what someone hides themselves on a
+    /// website, and their exceptions for whole pages. An app can exchange it when only these rules changed, without any list.
+    /// - Returns: The rules with a comma between them, and none without any.
+    public func endOfCustomBlocker(for ownRules: ParsedFilterList) -> Data {
+        let badFilters = BadFilters([ownRules])
+        let exceptions = SafariPart.Exceptions([ownRules], badFilters: badFilters, cosmetic: .init([ownRules], badFilters: badFilters))
+        let parts = SafariPart.sources(of: ownRules).map {
+            SafariPart($0, of: ownRules, exceptions: exceptions, blockedHosts: nil, knowsFrames: knowsFrames)
+        }
+        let blocker = SafariBlocker(.custom, parts: parts, maxSelectors: maxCosmeticSelectorsPerChunk, maxSelectorBytes: maxCosmeticChunkBytes)
+        return Data(blocker.ownEnd.map(\.json).joined(separator: ",").utf8)
     }
 
     /// The lists hide the whole of a page such as consent.google.com, because a scriptlet answers it with "Reject all". The blockers also

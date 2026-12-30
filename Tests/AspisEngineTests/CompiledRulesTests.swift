@@ -62,4 +62,18 @@ struct CompiledRulesTests {
         #expect(paused.sha256 == bundle(["bank.example"]).sha256)
         #expect(paused.patchingAllowlist(oldAllowlist: ["bank.example"], newAllowlist: []).sha256 == bundle([]).sha256)
     }
+
+    @Test("Hiding a part later changes only the end of the custom blocker, so an app needs no list for it")
+    func hidingLater() throws {
+        let list = FilterParser().parse("##.ad\n@@||shop.example^$generichide\n@@||shop.example^$document\nshop.example##.b\n||ads.example^", listID: "x", slot: .custom)
+        func compiled(_ rules: String) throws -> (file: String, end: String) {
+            let own = FilterParser().parse(rules, listID: ParsedFilterList.ownRulesID, slot: .custom)
+            let payload = try #require(SafariRuleCompiler().compile(parsedLists: [list, own], paused: .everywhere(["paused.example"])).payloads[.custom])
+            return (String(decoding: payload.jsonData, as: UTF8.self), String(decoding: SafariRuleCompiler().endOfCustomBlocker(for: own), as: UTF8.self))
+        }
+        let before = try compiled("shop.example##.mine\n||mine.example^\n@@||own.example^$document")
+        let after = try compiled("shop.example##.mine\n||mine.example^\n@@||own.example^$document\nnews.example##.new\nshop.example##.new")
+        #expect(!before.end.isEmpty && before.end != after.end)
+        #expect(before.file.replacing(before.end, with: after.end) == after.file)
+    }
 }

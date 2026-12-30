@@ -66,6 +66,27 @@ struct LimitTests {
         }
     }
 
+    @Test("Someone's own rules stay in their blocker and are never lost, however large the lists are")
+    func ownRulesStay() throws {
+        let large = FilterParser().parse((1...3_000).map { "||l\($0).example.com^" }.joined(separator: "\n"), listID: "l", slot: .custom)
+        let own = FilterParser().parse("||mine.test^\nsite.test##.mine", listID: ParsedFilterList.ownRulesID, slot: .custom)
+        let output = SafariRuleCompiler(maxRulesPerSlot: 500).compile(parsedLists: [large, own])
+        #expect(output.report.skippedRuleCounts[.slotRuleLimitExceeded] != nil)
+        let rules = try Self.rules(.custom, in: output)
+        #expect(rules.contains { $0.trigger.urlFilter.contains("mine") } && rules.contains { $0.action.selector == ".mine" })
+    }
+
+    @Test("One more rule in a full blocker does not change the others too: Safari would load those again as well")
+    func oneMoreRule() throws {
+        func compile(_ more: String) -> CompilationOutput {
+            let list = FilterParser().parse((1...6_000).map { "||l\($0).example.com^" }.joined(separator: "\n") + more, listID: "l", slot: .ads)
+            return SafariRuleCompiler(maxRulesPerSlot: 5_000).compile(parsedLists: [list])
+        }
+        let before = compile(""), after = compile("\n##.more")
+        #expect(ContentBlockerSlot.allCases.filter { before.payloads[$0]?.sha256 != after.payloads[$0]?.sha256 } == [.ads])
+        #expect(before.payloads[.privacy]?.isSentinelOnly == false)
+    }
+
     @Test("Where ads are not blocked, neither are those that another blocker holds, and that blocker's own rules stay")
     func movedBlocksFollowTheirPart() throws {
         let output = SafariRuleCompiler(maxBytesPerSlot: 20_000).compile(

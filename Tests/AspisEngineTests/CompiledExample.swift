@@ -31,7 +31,7 @@ struct CompiledExample: Sendable {
 
     var lists: [ParsedFilterList] {
         let parser = FilterParser(environment: .safari(isMobile: setting("phone") != nil))
-        let slots: [String: ContentBlockerSlot] = ["privacy-list": .privacy, ParsedFilterList.ownRulesID: .custom]
+        let slots: [String: ContentBlockerSlot] = ["privacy-list": .privacy, "ublock-unbreak": .custom, ParsedFilterList.ownRulesID: .custom]
         // The first is one of those that may use trusted scriptlets.
         var texts: [(id: String, lines: [String])] = [("ublock-filters", [])]
         for line in input where line.hasPrefix("> ") {
