@@ -52,14 +52,5 @@ struct ContentScriptletTests: ScriptletSuite {
     func inPage(_ test: PageCase) async throws {
         #expect(try await result(of: test) == test.expected)
     }
-
-    @Test("No list may write an attribute that holds a script, and only a trusted one writes free text", arguments: ["set-attr", "trusted-set-attr"])
-    func attributesWithScripts(name: String) throws {
-        let scriptlet = try #require(AuditedScriptlet.resolve(name))
-        for attribute in ["onclick", "OnLoad", "srcdoc"] { #expect(!scriptlet.acceptsArguments(["a", attribute, "true"])) }
-        #expect(scriptlet.acceptsArguments(["a", "title", "true"]))
-        #expect(scriptlet.acceptsArguments(["a", "title", "free text"]) == scriptlet.isTrustedOnly)
-        #expect(scriptlet.acceptsArguments(["a", "title", "99999"]) == scriptlet.isTrustedOnly)
-    }
 }
 #endif

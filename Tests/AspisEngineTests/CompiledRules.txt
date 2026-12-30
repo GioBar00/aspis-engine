@@ -1,0 +1,868 @@
+revision 15
+
+# Which addresses a block is about
+> ||host.example^
+> ||third.example^$third-party,script
+> ||site.example^$~1p
+> ||address.example/ads.js^
+> |https://start.example/pixel.gif|$image,match-case
+> /ad-banner/*$image
+> ||münchen.example^
+> ||1.2.3.4^
+> ||name.*^
+> ||example.example/$cart/ad.js$script
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?host\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?third\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"load-type":["third-party"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?site\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?address\\.example/ads\\.js([^a-zA-Z0-9_.%-].*)?$"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?address\\.example/ads\\.js([^a-zA-Z0-9_.%-].*)?$"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"^https://start\\.example/pixel\\.gif$","url-filter-is-case-sensitive":true}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"/ad-banner/"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?xn--mnchen-3ya\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?xn--mnchen-3ya\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?1\\.2\\.3\\.4[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?name\\..*([^a-zA-Z0-9_.%-].*)?$"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?example\\.example/\\$cart/ad\\.js"}}
+dns blocks host.example
+dns blocks xn--mnchen-3ya.example
+
+# Hosts files
+> # comment
+> 0.0.0.0 one.example two.example # comment
+> 127.0.0.1 localhost
+> bare.example
+> 1.2.3.4
+> script.js
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?one\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?two\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?bare\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"1\\.2\\.3\\.4"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"1\\.2\\.3\\.4"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"script\\.js"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"script\\.js"}}
+dns blocks bare.example
+dns blocks one.example
+dns blocks two.example
+
+# In a list for ad blockers a bare line is a part of an address, not a host
+> [Adblock Plus 2.0]
+> ad.js
+> 1.2.3.4
+ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"ad\\.js"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"ad\\.js"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"1\\.2\\.3\\.4"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"1\\.2\\.3\\.4"}}
+
+# Regular expressions
+> /^https?:\/\/ads\d+\.example\.com\/banner$/$image,3p
+> /^https:\/\/[a-z]{3,5}\.(?:top|xyz)\/\?/$script
+> /\.js(?:\?|$)/$script
+> /track\.js\b/$script
+> /foo\sbar.*?x{2,}/$image
+> /(?:^|x)y(-[a-z]+){2}\.example/$script
+ads {"action":{"type":"block"},"trigger":{"load-type":["third-party"],"resource-type":["image"],"url-filter":"^https?:\\/\\/ads[0-9]+\\.example\\.com\\/banner$"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^https:\\/\\/[a-z][a-z][a-z][a-z]?[a-z]?\\.top\\/\\?"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^https:\\/\\/[a-z][a-z][a-z][a-z]?[a-z]?\\.xyz\\/\\?"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"\\.js\\?"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"\\.js$"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"track\\.js[^a-zA-Z0-9_]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"track\\.js$"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"foo[ ]bar.*xx+"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^y(-[a-z]+)(-[a-z]+)\\.example"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"xy(-[a-z]+)(-[a-z]+)\\.example"}}
+
+# Pages: only a rule for a whole host blocks them
+> ||strict.example^
+> ||badware.*^$domain=~badware.site
+> /landing/*$all
+> /path-only/*
+> ||cdn.example/adlib/$~image
+> ||important.example/x/$important
+> /popup-ad/$popup
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?strict\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"unless-domain":["*badware.site"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?badware\\..*([^a-zA-Z0-9_.%-].*)?$"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"/landing/"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"/path-only/"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"/path-only/"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?cdn\\.example/adlib/"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?cdn\\.example/adlib/"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["popup"],"url-filter":"popup-ad"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?important\\.example/x/"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?important\\.example/x/"}}
+dns blocks strict.example
+
+# Kinds of files
+> ||frames.example^$subdocument
+> ||pages.example^$document
+> ||rest.example^$~document
+> ||mixed.example^$script,subdocument
+> ||xhr.example/path$xhr
+> ||xhr.example/other$~xhr
+> ||all.example/types^$script,image,css,xhr,frame,font,media,popup,ping,websocket,other
+> ||empty-page.example^$frame,redirect=noopframe
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?frames\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["top-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?pages\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","popup","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?rest\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?rest\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?mixed\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?mixed\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?xhr\\.example/path"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["font","image","media","other","ping","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?xhr\\.example/other"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?xhr\\.example/other"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?all\\.example/types([^a-zA-Z0-9_.%-].*)?$"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","popup","script","style-sheet","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?all\\.example/types([^a-zA-Z0-9_.%-].*)?$"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?empty-page\\.example[:/?#]"}}
+
+# Options that mean nothing, or have a $ or a comma in their value
+> ||spaced.example^$script,_____,domain=site.example
+> ||reason.example^$reason=https://github.com/uBlockOrigin/uAssets/issues/1,script
+> ||pattern.example/img/$domain=/^shop[a-z0-9-]+\.click$/
+ads {"action":{"type":"block"},"trigger":{"if-domain":["*site.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?spaced\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?reason\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"if-top-url":["^https?:\\/\\/(shop[a-z0-9-]+\\.click)[:\\/]"],"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?pattern\\.example/img/"}}
+ads {"action":{"type":"block"},"trigger":{"if-top-url":["^https?:\\/\\/(shop[a-z0-9-]+\\.click)[:\\/]"],"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?pattern\\.example/img/"}}
+
+# Websites of a block
+> ||one.example^$domain=a.example|~b.a.example
+> ||two.example^$script,3p,domain=news.example|~safe.example
+> ||three.example^$domain=~name.*
+> ||four.example^$domain=/^moving[0-9]+\.example$/
+> *$script,3p,domain=shop.*
+ads {"action":{"type":"block"},"trigger":{"if-domain":["*a.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?one\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*b.a.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?one\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"if-domain":["*news.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?two\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*safe.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?two\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"unless-top-url":["^[^:]+://+([^:/?#]+\\.)?name\\.[^:/?#.]+(\\.[^:/?#.]+)?[:/?#]"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?three\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"if-top-url":["^https?:\\/\\/(moving[0-9]+\\.example)[:\\/]"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?four\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"if-domain":["*shop.ae","*shop.app","*shop.ar","and 112 more"],"load-type":["third-party"],"resource-type":["script"],"url-filter":".*"}}
+
+# $denyallow and $to: a block with its own exceptions, before all other blocks
+> ||plain.example^
+> ##.ad
+> *$script,3p,denyallow=cdn.example|fonts.example,domain=site.example
+> ||login.example^$doc,to=~real.login.example|~edu
+ads {"action":{"type":"block"},"trigger":{"load-context":["top-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?login\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"load-context":["top-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?real\\.login\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"load-context":["top-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?edu[:/?#]"}}
+ads {"action":{"selector":".ad","type":"css-display-none"},"trigger":{"url-filter":".*"}}
+ads {"action":{"type":"block"},"trigger":{"if-domain":["*site.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":".*"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*site.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?cdn\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*site.example"],"load-type":["third-party"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?fonts\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?plain\\.example[:/?#]"}}
+dns blocks plain.example
+
+# $to is written into the address
+> *$image,to=a.example|b.example
+> /pop/x.js$script,to=a.example
+> ||b.a.example/x$script,to=a.example
+> .gif$image,to=a.example
+> /^https:\/\/[a-z]+\.(?:top|xyz)\/x/$script,to=xyz
+ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?b\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example/pop/x\\.js"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/].*/pop/x\\.js"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?b\\.a\\.example/x"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["image"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/].*\\.gif"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^https:\\/\\/[a-z]+\\.xyz\\/x"}}
+
+# Order: generic hides, blocks, exceptions, important blocks, hides of a website, exceptions for pages, paused websites
+> ! paused: bank.example, com, **bad.example, port.example:8080
+> ||blocked.example^
+> ||player.example^$script
+> ||must.example^$important
+> ##.generic
+> site.example##.specific
+> ! list: privacy-list
+> @@||blocked.example^
+> @@||player.example^$script
+> @@||must.example^
+> @@||checkout.example^$document
+ads {"action":{"selector":".generic","type":"css-display-none"},"trigger":{"url-filter":".*"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?blocked\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?player\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?blocked\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?player\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?must\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?must\\.example[:/?#]"}}
+ads {"action":{"selector":".specific","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?site\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*checkout.example"],"url-filter":".*"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?blocked\\.example[:/?#]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?player\\.example[:/?#]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?must\\.example[:/?#]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*checkout.example"],"url-filter":".*"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
+security {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
+annoyances {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
+dns blocks must.example
+dns allows blocked.example
+dns allows checkout.example
+
+# $badfilter cancels the same rule in any list, however its options are written, and no other
+> ||gone.example^$script
+> ||kept.example^
+> ||kept.example^$script,domain=a.example
+> @@||quiet.example^$generichide
+> ##.generic
+> *$script,denyallow=a.example,domain=b.example
+> *$script,denyallow=a.example,domain=c.example
+> ! list: privacy-list
+> ||gone.example^$_,script,badfilter
+> ||kept.example^$removeparam=utm_source,badfilter
+> ||kept.example^$domain=name.*,badfilter
+> @@||quiet.example^$ghide,badfilter
+> *$script,denyallow=a.example,domain=b.example,badfilter
+> *$script,denyallow=x.example,domain=c.example,badfilter
+ads {"action":{"selector":".generic","type":"css-display-none"},"trigger":{"url-filter":".*"}}
+ads {"action":{"type":"block"},"trigger":{"if-domain":["*c.example"],"resource-type":["script"],"url-filter":".*"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*c.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?kept\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"if-domain":["*a.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?kept\\.example[:/?#]"}}
+dns blocks kept.example
+left out cancelledByBadFilter 3
+
+# DNS leaves a host alone that a list needs on some websites, unless a hosts file or someone's own rule names it
+> ||player.example^
+> ||parent.example^
+> ||listed.example^
+> ||mine.example^
+> ||must.example^$important
+> ||hides.example^
+> ||scoped.example^$domain=name.*
+> @@||player.example/sdk.js$script,domain=video.example
+> @@||cdn.parent.example^$domain=shop.example
+> @@||sub.listed.example^$domain=shop.example
+> @@||mine.example^$domain=shop.example
+> @@||must.example^$script
+> @@||hides.example^$ghide
+> ! list: privacy-list
+> 0.0.0.0 listed.example
+> ! list: user-custom-rules
+> ||mine.example^
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?player\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?parent\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?listed\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?mine\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?hides\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"if-domain":["*name.ae","*name.app","*name.ar","and 112 more"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?scoped\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*video.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?player\\.example/sdk\\.js"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?cdn\\.parent\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?sub\\.listed\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?mine\\.example[:/?#]"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?must\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?must\\.example[:/?#]"}}
+privacy {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?listed\\.example[:/?#]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*video.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?player\\.example/sdk\\.js"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?cdn\\.parent\\.example[:/?#]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?sub\\.listed\\.example[:/?#]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?mine\\.example[:/?#]"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?must\\.example[:/?#]"}}
+custom {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?mine\\.example[:/?#]"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*video.example"],"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?player\\.example/sdk\\.js"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?cdn\\.parent\\.example[:/?#]"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?sub\\.listed\\.example[:/?#]"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*shop.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?mine\\.example[:/?#]"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"resource-type":["script"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?must\\.example[:/?#]"}}
+dns blocks hides.example
+dns blocks listed.example
+dns blocks mine.example
+dns blocks must.example
+dns blocks parent.example
+dns allows cdn.parent.example
+
+# Hides
+> ##.one
+> ##.two
+> ###three
+> *##.star
+> *,~spared.example##.star-without
+> ~spared.example##.without
+> site.example##.on-site
+> site.example,~app.site.example##.without-app
+> site.example>>##.frames
+> name.*##.name
+> name.*,~mail.name.com##.name-without
+> ~name.*##.without-name
+> /^moving[0-9]+\.example$/##.moving
+> ##div:has(> img)
+> ##input:placeholder-shown
+ads {"action":{"selector":"div:has(> img)","type":"css-display-none"},"trigger":{"url-filter":".*"}}
+ads {"action":{"selector":"input:placeholder-shown","type":"css-display-none"},"trigger":{"url-filter":".*"}}
+ads {"action":{"selector":"#three, .one, .star, .two","type":"css-display-none"},"trigger":{"url-filter":".*"}}
+ads {"action":{"selector":".without-name","type":"css-display-none"},"trigger":{"unless-domain":["*name.ae","*name.app","*name.ar","and 112 more"],"url-filter":".*"}}
+ads {"action":{"selector":".star-without, .without","type":"css-display-none"},"trigger":{"unless-domain":["*spared.example"],"url-filter":".*"}}
+ads {"action":{"selector":".moving","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^https?:\\/\\/(moving[0-9]+\\.example)[:\\/]"}}
+ads {"action":{"selector":".name","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?name\\.[^:/?#.]+(\\.[^:/?#.]+)?[:/?#]"}}
+ads {"action":{"selector":".name-without","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*mail.name.com"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?name\\.[^:/?#.]+(\\.[^:/?#.]+)?[:/?#]"}}
+ads {"action":{"selector":".on-site","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?site\\.example[:/?#]"}}
+ads {"action":{"selector":".without-app","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*app.site.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?site\\.example[:/?#]"}}
+left out unsupportedDomainConstraint 1
+
+# Exceptions for hides
+> sub.parent.example##.parent
+> parent.example#@#.parent
+> child.example##.child
+> app.child.example#@#.child
+> ##.only-there
+> ~there.example#@#.only-there
+> everywhere.example##.everywhere
+> #@#.everywhere
+> name.*##.of-name
+> www.name.*#@#.of-name
+ads {"action":{"selector":".child","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*app.child.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?child\\.example[:/?#]"}}
+ads {"action":{"selector":".of-name","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*www.name.ae","*www.name.app","*www.name.ar","and 112 more"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?name\\.[^:/?#.]+(\\.[^:/?#.]+)?[:/?#]"}}
+ads {"action":{"selector":".only-there","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?there\\.example[:/?#]"}}
+
+# $generichide, $specifichide and $elemhide
+> ||quiet.example/ads.js
+> ##.generic
+> ##.card:has-text(Sponsored)
+> quiet.example,calm.example,plain.example,other.example##.box
+> quiet.example,calm.example,plain.example##.box:has-text(Ad)
+> shop.*##.shop
+> @@||quiet.example^$generichide
+> @@||calm.example^$elemhide
+> @@||plain.example^$specifichide
+> @@||sub.other.example^$shide
+> @@*$ghide,domain=listed.example
+> @@||shop.*^$ehide
+> @@||wild*.example^$ghide
+ads {"action":{"selector":".generic","type":"css-display-none"},"trigger":{"url-filter":".*"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*calm.example","*listed.example","*quiet.example","and 115 more"],"url-filter":".*"}}
+ads {"action":{"type":"block"},"trigger":{"resource-type":["fetch","font","image","media","other","ping","raw","script","style-sheet","svg-document","websocket"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?quiet\\.example/ads\\.js"}}
+ads {"action":{"type":"block"},"trigger":{"load-context":["child-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?quiet\\.example/ads\\.js"}}
+ads {"action":{"selector":".box","type":"css-display-none"},"trigger":{"resource-type":["document"],"unless-domain":["*sub.other.example"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?other\\.example[:/?#]"}}
+ads {"action":{"selector":".box","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?quiet\\.example[:/?#]"}}
+globalProcedural {"baseSelector":".card","excludedDomains":["calm.example","listed.example","quiet.example","and 115 more"],"raw":"##.card:has-text(Sponsored)","steps":[{"arg":"Sponsored","op":"has-text"}]}
+proceduralByDomain quiet.example {"baseSelector":".box","raw":"##.box:has-text(Ad)","steps":[{"arg":"Ad","op":"has-text"}]}
+left out unsupportedModifier 1
+
+# What a list hides while a scriptlet answers it stays visible, because the extension may be off
+> consent.name.*##+js(trusted-click-element, form button)
+> consent.name.*##[data-p]:has(button)
+> consent.video.example##+js(trusted-click-element, form button)
+> consent.video.example##body.modern
+> shop.example##+js(trusted-click-element, .reject)
+> shop.example##.cookie-banner
+ads {"action":{"selector":".cookie-banner","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?shop\\.example[:/?#]"}}
+clicksByDomain consent.name.* {"conditions":[],"delay":0,"steps":[{"path":["form button"]}]}
+clicksByDomain consent.video.example {"conditions":[],"delay":0,"steps":[{"path":["form button"]}]}
+clicksByDomain shop.example {"conditions":[],"delay":0,"steps":[{"path":[".reject"]}]}
+
+# A list may not hide a part only by its place in the page
+> a.example##body > div:nth-of-type(2)
+> a.example##html>body>div:first-child
+> a.example##body > div.ad:nth-of-type(2)
+> a.example##.wrapper > div:nth-of-type(7)
+ads {"action":{"selector":".wrapper > div:nth-of-type(7), body > div.ad:nth-of-type(2)","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/?#]"}}
+left out positionOnly 2
+
+# but someone's own rule may
+> ! list: user-custom-rules
+> a.example##body > div:nth-of-type(2)
+custom {"action":{"selector":"body > div:nth-of-type(2)","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/?#]"}}
+
+# Selectors that would be refused, some from real lists
+> ##.valid
+> ##.md\:block:has(> img[alt="ad" i])
+> ##li:nth-child(2n + 1)
+> ##li:nth-last-child(2n+1 of .ad-row)
+> ##html:dir(rtl) .x
+> ##a:before
+> ##div..ad
+> ##.ad,
+> ##div >> .ad
+> ##div[id=123]
+> ##div:has(> div:has(> .adsbygoogle))
+> ##[id^="widget_"]:has(:shadow(.a > .b))
+> ##div:has(::before)
+> ##li:nth-child(2n+)
+> ##p:dir(up)
+> ##p:unknown-thing
+> ##p::before:hover
+> ##div:not(.a::before)
+> ##:-abp-properties(width:300px)
+> ##script:inject(bab-defuser.js)
+ads {"action":{"selector":".md\\:block:has(> img[alt=\"ad\" i])","type":"css-display-none"},"trigger":{"url-filter":".*"}}
+ads {"action":{"selector":"html:dir(rtl) .x","type":"css-display-none"},"trigger":{"url-filter":".*"}}
+ads {"action":{"selector":".valid, a:before, li:nth-child(2n + 1), li:nth-last-child(2n+1 of .ad-row)","type":"css-display-none"},"trigger":{"url-filter":".*"}}
+globalProcedural {"baseSelector":"div","raw":"##div:has(> div:has(> .adsbygoogle))","steps":[{"arg":"","inner":[{"baseSelector":"> div:has(> .adsbygoogle)","steps":[]}],"op":"has"}]}
+globalProcedural {"baseSelector":"div","raw":"##div:has(::before)","steps":[{"arg":"","inner":[{"baseSelector":"::before","steps":[]}],"op":"has"}]}
+globalProcedural {"baseSelector":"div","raw":"##div:not(.a::before)","steps":[{"arg":"","inner":[{"baseSelector":".a::before","steps":[]}],"op":"not"}]}
+left out invalidSelector 9
+left out unsupportedExtendedSyntax 1
+
+# Selectors that need the extension
+> a.example,b.example##li:contains(Ad)
+> a.example##li:-abp-contains('Ad')
+> a.example##li:has-text(/[(]ad, new/i):upward(2)
+> a.example##li:has(> a:contains(/Ad/))
+> a.example##li:has(a:has(b:has-text(x)), .c)
+> a.example##li:not(:has(a:has(b)))
+> a.example##li:has-text(x) > .b
+> a.example##li:has-text(x).b
+> a.example##div > :has-text(x)
+> a.example##:matches-path(/news) .ad
+> a.example##:not(:matches-path(/^\/$/)) .ad
+> a.example##.a:has-text(x), .b:upward(1):remove()
+> a.example##.a:matches-css-before(content: /Ad/)
+> a.example##.a:matches-media((min-width: 9px)):style(top: 0)
+> a.example##.a:others()
+> a.example##:xpath('//a[contains(., "x")]/..')
+> a.example##.card:has-text(x), .plain
+> a.example#@#.a:others()
+proceduralByDomain a.example {"baseSelector":"li","raw":"##li:contains(Ad)","steps":[{"arg":"Ad","op":"has-text"}]}
+proceduralByDomain a.example {"baseSelector":"li","raw":"##li:-abp-contains('Ad')","steps":[{"arg":"Ad","op":"has-text"}]}
+proceduralByDomain a.example {"baseSelector":"li","raw":"##li:has-text(/[(]ad, new/i):upward(2)","steps":[{"arg":"/[(]ad, new/i","op":"has-text"},{"arg":"2","op":"upward"}]}
+proceduralByDomain a.example {"baseSelector":"li","raw":"##li:has(> a:contains(/Ad/))","steps":[{"arg":"","inner":[{"baseSelector":"> a","steps":[{"arg":"/Ad/","op":"has-text"}]}],"op":"has"}]}
+proceduralByDomain a.example {"baseSelector":"li","raw":"##li:has(a:has(b:has-text(x)), .c)","steps":[{"arg":"","inner":[{"baseSelector":"a","steps":[{"arg":"","inner":[{"baseSelector":"b","steps":[{"arg":"x","op":"has-text"}]}],"op":"has"}]},{"baseSelector":".c","steps":[]}],"op":"has"}]}
+proceduralByDomain a.example {"baseSelector":"li","raw":"##li:not(:has(a:has(b)))","steps":[{"arg":"","inner":[{"baseSelector":"","steps":[{"arg":"","inner":[{"baseSelector":"a:has(b)","steps":[]}],"op":"has"}]}],"op":"not"}]}
+proceduralByDomain a.example {"baseSelector":"li","raw":"##li:has-text(x) > .b","steps":[{"arg":"x","op":"has-text"},{"arg":"> .b","op":"select"}]}
+proceduralByDomain a.example {"baseSelector":"li","raw":"##li:has-text(x).b","steps":[{"arg":"x","op":"has-text"},{"arg":".b","op":"narrow"}]}
+proceduralByDomain a.example {"baseSelector":"div > *","raw":"##div > :has-text(x)","steps":[{"arg":"x","op":"has-text"}]}
+proceduralByDomain a.example {"baseSelector":".ad","raw":"##:matches-path(/news) .ad","steps":[{"arg":"/news","op":"matches-path"}]}
+proceduralByDomain a.example {"baseSelector":".ad","raw":"##:not(:matches-path(/^\\/$/)) .ad","steps":[{"arg":"","inner":[{"baseSelector":"","steps":[{"arg":"/^\\/$/","op":"matches-path"}]}],"op":"not"}]}
+proceduralByDomain a.example {"baseSelector":".a","raw":"##.a:has-text(x), .b:upward(1):remove()","steps":[{"arg":"x","op":"has-text"},{"arg":"","op":"remove"}]}
+proceduralByDomain a.example {"baseSelector":".b","raw":"##.a:has-text(x), .b:upward(1):remove()","steps":[{"arg":"1","op":"upward"},{"arg":"","op":"remove"}]}
+proceduralByDomain a.example {"baseSelector":".a","raw":"##.a:matches-css-before(content: /Ad/)","steps":[{"arg":"before, content: /Ad/","op":"matches-css"}]}
+proceduralByDomain a.example {"baseSelector":".a","raw":"##.a:matches-media((min-width: 9px)):style(top: 0)","steps":[{"arg":"(min-width: 9px)","op":"matches-media"},{"arg":"top: 0","op":"style"}]}
+proceduralByDomain a.example {"baseSelector":"","raw":"##:xpath('//a[contains(., \"x\")]/..')","steps":[{"arg":"//a[contains(., \"x\")]/..","op":"xpath"}]}
+proceduralByDomain a.example {"baseSelector":".card","raw":"##.card:has-text(x), .plain","steps":[{"arg":"x","op":"has-text"}]}
+proceduralByDomain a.example {"baseSelector":".plain","raw":"##.card:has-text(x), .plain","steps":[]}
+proceduralByDomain b.example {"baseSelector":"li","raw":"##li:contains(Ad)","steps":[{"arg":"Ad","op":"has-text"}]}
+
+# The same things as AdGuard and Adblock Plus write them
+> a.example#?#.ad:has(img)
+> a.example##.ad:style(display: none !important;)
+> a.example#$#.hidden { display: none !important; }
+> a.example#$#body { overflow: auto !important; }
+> a.example#$?#li:contains(Ad) { remove: true; }
+> a.example##.inline {height: 0px !important;}
+ads {"action":{"selector":".ad:has(img)","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/?#]"}}
+ads {"action":{"selector":".ad, .hidden","type":"css-display-none"},"trigger":{"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?a\\.example[:/?#]"}}
+proceduralByDomain a.example {"baseSelector":"body","raw":"##body:style(overflow: auto !important;)","steps":[{"arg":"overflow: auto !important;","op":"style"}]}
+proceduralByDomain a.example {"baseSelector":"li","raw":"##li:contains(Ad):remove()","steps":[{"arg":"Ad","op":"has-text"},{"arg":"","op":"remove"}]}
+proceduralByDomain a.example {"baseSelector":".inline","raw":"##.inline:style(height: 0px !important;)","steps":[{"arg":"height: 0px !important;","op":"style"}]}
+
+# Scriptlets, with their short names and arguments as the lists write them
+> a.example##+js(set, adCfg, {})
+> a.example##+js(aopr, ads)
+> a.example##+js(nostif.js, adblock)
+> a.example##+js(rmnt, script, /admiral|adblock/, excludes, /self\.__next|pageProps/)
+> a.example##+js(aeld, /^load[A-Za-z]{12\,}/)
+> a.example##+js(set, ad.text,'')
+> a.example##+js(acs, document.createElement, /\badblock\b/)
+> a.example##+js(rpnt, script, /vastURL:.*?'\,/, vastURL: ''\,)
+> a.example##+js(rmnt, script, 'it\'s an ad, really')
+> a.example##+js(trusted-replace-xhr-response, /"ads.*?([A-Z]"\}|"\}{2\,4})\}\]\,/, , /playlist\?list=|watch\?[tv]=/)
+> a.example##+js(trusted-set-cookie, cb, '{"version":"1","categories":{}}', , ,reload, 1)
+> a.example##+js(aeld, click, , elements, .dropdown-menu a[href])
+> a.example##+js(trusted-replace-argument, Element.prototype.setAttribute, 1, '', condition, error-report)
+> a.example##+js(trusted-replace-argument, RegExp.prototype.test, 0, 'repl:/\.mp4$/.mp3/')
+> a.example##+js(set, adFn, true, as, function)
+> a.example##+js(set, adFn, true, runAt, idle)
+> a.example##+js(json-prune-fetch-response, ads, , propsToMatch, /_next/data)
+> a.example##+js(set-cookie, consent, allow, , reload, 1)
+> a.example##+js(ra, onerror, script[id][onerror], asap, quitAfter, 10)
+> a.example##+js(nowoif, !work, 120, obj)
+> a.example##+js(remove-cookie, _pkc, when, scroll keydown)
+> a.example##+js(no-fetch-if, method:HEAD)
+> a.example#%#//scriptlet('set-constant', 'x', '1')
+> name.*,~name.com##+js(set, named, false)
+> /^moving[0-9]+\.example$/,site.example>>##+js(set, moving, false)
+scriptletsByDomain /^moving[0-9]+\.example$/ {"args":["moving","false"],"name":"set-constant"}
+scriptletsByDomain a.example {"args":["adCfg","{}"],"name":"set-constant"}
+scriptletsByDomain a.example {"args":["ads"],"name":"abort-on-property-read"}
+scriptletsByDomain a.example {"args":["adblock"],"name":"no-setTimeout-if"}
+scriptletsByDomain a.example {"args":["script","/admiral|adblock/","excludes","/self\\.__next|pageProps/"],"name":"remove-node-text"}
+scriptletsByDomain a.example {"args":["/^load[A-Za-z]{12,}/"],"name":"addEventListener-defuser"}
+scriptletsByDomain a.example {"args":["ad.text",""],"name":"set-constant"}
+scriptletsByDomain a.example {"args":["document.createElement","/\\badblock\\b/"],"name":"abort-current-script"}
+scriptletsByDomain a.example {"args":["script","it's an ad, really"],"name":"remove-node-text"}
+scriptletsByDomain a.example {"args":["/\"ads.*?([A-Z]\"\\}|\"\\}{2,4})\\}\\],/","","/playlist\\?list=|watch\\?[tv]=/"],"name":"trusted-replace-xhr-response"}
+scriptletsByDomain a.example {"args":["cb","{\"version\":\"1\",\"categories\":{}}","","","reload","1"],"name":"trusted-set-cookie"}
+scriptletsByDomain a.example {"args":["click","","elements",".dropdown-menu a[href]"],"name":"addEventListener-defuser"}
+scriptletsByDomain a.example {"args":["Element.prototype.setAttribute","1","","condition","error-report"],"name":"trusted-replace-argument"}
+scriptletsByDomain a.example {"args":["RegExp.prototype.test","0","repl:/\\.mp4$/.mp3/"],"name":"trusted-replace-argument"}
+scriptletsByDomain a.example {"args":["adFn","true","as","function"],"name":"set-constant"}
+scriptletsByDomain a.example {"args":["adFn","true","runAt","idle"],"name":"set-constant"}
+scriptletsByDomain a.example {"args":["ads","","propsToMatch","/_next/data"],"name":"json-prune-fetch-response"}
+scriptletsByDomain a.example {"args":["consent","allow","","reload","1"],"name":"set-cookie"}
+scriptletsByDomain a.example {"args":["onerror","script[id][onerror]","asap","quitAfter","10"],"name":"remove-attr"}
+scriptletsByDomain a.example {"args":["!work","120","obj"],"name":"no-window-open-if"}
+scriptletsByDomain a.example {"args":["_pkc","when","scroll keydown"],"name":"remove-cookie"}
+scriptletsByDomain a.example {"args":["method:HEAD"],"name":"no-fetch-if"}
+scriptletsByDomain name.* {"args":["named","false"],"excludedDomains":["name.com"],"name":"set-constant"}
+scriptletsByDomain site.example>> {"args":["moving","false"],"name":"set-constant"}
+left out scriptlets 1
+left out unsupportedExtendedSyntax 1
+
+# Exceptions for scriptlets
+> a.example,b.example,c.example,d.example##+js(set, ads, false)
+> a.example#@#+js(set, ads, false)
+> b.example#@#+js(set)
+> c.example#@#+js()
+> sub.d.example#@#+js(set, ads, false)
+> e.example##+js(set, ads, false)
+> @@||e.example^$document
+> f.example##+js(set, ads, false)
+> @@||f.example^$document,domain=other.*
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*e.example"],"url-filter":".*"}}
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*other.ae","*other.app","*other.ar","and 112 more"],"load-context":["top-frame"],"resource-type":["document"],"url-filter":"^[^:]+://+([^:/?#]+\\.)?f\\.example[:/?#]"}}
+dns allows e.example
+scriptletsByDomain d.example {"args":["ads","false"],"excludedDomains":["sub.d.example"],"name":"set-constant"}
+scriptletsByDomain f.example {"args":["ads","false"],"name":"set-constant"}
+
+# Clicks and stored values
+> a.example##+js(trusted-click-element, '500, button[title="Yes, I agree"], :is(.a, .b)')
+> a.example##+js(trusted-click-element, #host >>> .no, '', 1500)
+> a.example##+js(trusted-click-element, when-visible:#reject-all)
+> a.example##+js(trusted-click-element, 'xpath://button[contains(text(), "Reject")]')
+> a.example##+js(trusted-click-element, #accept, '!cookie:/^a[^=]+=/, localStorage:promo=yes', 5000)
+> a.example##+js(trusted-set-local-storage-item, consent, '{"ads":false,"at":$now$}')
+> b.example##+js(trusted-click-element, .no)
+> b.example#@#+js(trusted-click-element)
+clicksByDomain a.example {"conditions":[],"delay":0,"steps":[{"wait":500},{"path":["button[title=\"Yes, I agree\"]"]},{"path":[":is(.a, .b)"]}]}
+clicksByDomain a.example {"conditions":[],"delay":1500,"steps":[{"path":["#host",".no"]}]}
+clicksByDomain a.example {"conditions":[],"delay":0,"steps":[{"path":["#reject-all"],"whenVisible":true}]}
+clicksByDomain a.example {"conditions":[],"delay":0,"steps":[{"xpath":"//button[contains(text(), \"Reject\")]"}]}
+clicksByDomain a.example {"conditions":[{"isNegated":true,"key":"/^a[^=]+=/","place":"cookie"},{"isNegated":false,"key":"promo","place":"localStorage","value":"yes"}],"delay":5000,"steps":[{"path":["#accept"]}]}
+scriptletsByDomain a.example {"args":["consent","{\"ads\":false,\"at\":$now$}"],"name":"trusted-set-local-storage-item"}
+
+# HTML filters
+> a.example##^script:has-text(ads)
+> a.example##^script[data-x="a:b"]:has-text(/a|b/i):has-text(c)
+> a.example##^script[onload][onerror]
+> a.example$$script[tag-content="ad"]
+scriptletsByDomain a.example {"args":["script","ads"],"name":"remove-html"}
+scriptletsByDomain a.example {"args":["script[data-x=\"a:b\"]","/a|b/i","c"],"name":"remove-html"}
+scriptletsByDomain a.example {"args":["script[onload][onerror]"],"name":"remove-html"}
+left out htmlFilter 1
+
+# Stand-ins for blocked files
+> *$script,redirect-rule=noopjs,domain=a.example
+> ||ads.example^$script,xhr,redirect=noopjs:5,domain=a.example
+> ||ads.example^$3p,redirect=1x1.gif,domain=a.example
+> *$script,redirect=google-ima.js,domain=a.example
+> *$xhr,redirect=noopvmap-1.0,domain=a.example
+> *$media,redirect=noop-1s.mp4,domain=a.example
+> *$media,3p,redirect=noop-1s.mp4,domain=a.example
+> ||www.b.example/ads.js$script,1p,redirect=noopjs
+> *$script,redirect-rule=noopjs,domain=c.example
+> @@*$redirect-rule=noopjs,domain=c.example
+scriptletsByDomain a.example {"args":["script","*"],"name":"stand-in"}
+scriptletsByDomain a.example {"args":["script","/^[^:]+://+([^:/?#]+\\.)?ads\\.example[:/?#]/i"],"name":"stand-in"}
+scriptletsByDomain a.example {"args":["request","/^[^:]+://+([^:/?#]+\\.)?ads\\.example[:/?#]/i"],"name":"stand-in"}
+scriptletsByDomain a.example {"args":["image","/^[^:]+://+([^:/?#]+\\.)?ads\\.example[:/?#]/i"],"name":"stand-in"}
+scriptletsByDomain a.example {"args":["script","*","google-ima"],"name":"stand-in"}
+scriptletsByDomain a.example {"args":["request","*","vmap"],"name":"stand-in"}
+scriptletsByDomain a.example {"args":["media","*","always"],"name":"stand-in"}
+scriptletsByDomain a.example {"args":["media","*"],"name":"stand-in"}
+scriptletsByDomain b.example {"args":["script","/^[^:]+://+([^:/?#]+\\.)?www\\.b\\.example/ads\\.js/i"],"name":"stand-in"}
+left out unsupportedModifier 10
+
+# Content policies
+> ||a.example^$csp=worker-src 'none';
+> *$doc,csp=worker-src 'none',domain=b.example
+> ||c.example^$csp=sandbox allow-forms allow-same-origin allow-scripts allow-modals
+> ||name.*^$csp=worker-src 'none'
+> ||d.example^$csp=worker-src 'none'
+> @@*$csp,domain=d.example
+scriptletsByDomain a.example {"args":["workers"],"name":"forbid"}
+scriptletsByDomain b.example {"args":["workers"],"name":"forbid"}
+scriptletsByDomain c.example {"args":["windows"],"name":"forbid"}
+scriptletsByDomain name.* {"args":["workers"],"name":"forbid"}
+left out unsupportedModifier 6
+
+# Tracking pages to skip
+> ||t.example/go?$urlskip=?url
+> ||t.example/go^$doc,to=a.t.example|b.t.example,urlskip=/x(.+)$/ -base64 +https
+> @@||t.example/go/on^$doc,urlskip
+> ||u.example^$urlskip=?url
+> ||u.example^$urlskip=?url,badfilter
+skipRules {"address":"/^[^:]+://+([^:/?#]+\\.)?t\\.example/go([^a-zA-Z0-9_.%-].*)?$/i","steps":["/x(.+)$/","-base64","+https"],"websites":["a.t.example","b.t.example"]}
+skipRules {"address":"/^[^:]+://+([^:/?#]+\\.)?t\\.example/go/on([^a-zA-Z0-9_.%-].*)?$/i","steps":[]}
+skipRules {"address":"/^[^:]+://+([^:/?#]+\\.)?t\\.example/go\\?/i","steps":["?url"]}
+left out cancelledByBadFilter 1
+left out unsupportedModifier 3
+
+# Tracking codes in links
+> ! paused: bank.example
+> $removeparam=everywhere
+> $doc,removeparam=pages
+> $removeparam=ref,domain=shop.example
+> ||a.example^$removeparam=ref
+> ||a.example/page^$removeparam=ref
+> /click/*$removeparam=ref
+> ||a.example/?ref=$removeparam=ref
+> /end|$removeparam=ref
+> ||xhr.example^$removeparam=trace,xhr,3p,domain=~internal.example
+> $removeparam=code,to=b.example|shop.*
+> $removeparam=code,to=~c.example
+> ||kept.example^$removeparam=keep
+> @@||kept.example^$removeparam=keep
+> ||gone.example^$removeparam=dead
+> ||gone.example^$removeparam=dead,badfilter
+ads {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
+privacy {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
+security {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
+annoyances {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
+custom {"action":{"type":"ignore-previous-rules"},"trigger":{"if-domain":["*bank.example"],"url-filter":".*"}}
+dnrRemoveParamRules {"action":{"type":"allow"},"condition":{"requestDomains":["bank.example"],"resourceTypes":["main_frame","sub_frame","script","image","stylesheet","font","xmlhttprequest","media","ping","websocket","other"]},"id":9990,"priority":2}
+dnrRemoveParamRules {"action":{"type":"allow"},"condition":{"initiatorDomains":["bank.example"],"resourceTypes":["main_frame","sub_frame","script","image","stylesheet","font","xmlhttprequest","media","ping","websocket","other"]},"id":9991,"priority":2}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["ref"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame","sub_frame"],"urlFilter":"/click/*^ref="},"id":10000,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["ref"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame","sub_frame"],"urlFilter":"/end|"},"id":10001,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["code"]}}},"type":"redirect"},"condition":{"excludedRequestDomains":["c.example"],"resourceTypes":["main_frame"],"urlFilter":"^code="},"id":10002,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["everywhere"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^everywhere="},"id":10003,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["pages"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^pages="},"id":10004,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["ref"]}}},"type":"redirect"},"condition":{"initiatorDomains":["shop.example"],"resourceTypes":["main_frame","sub_frame"],"urlFilter":"^ref="},"id":10005,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["ref"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame","sub_frame"],"urlFilter":"||a.example/?ref="},"id":10006,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["ref"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame","sub_frame"],"urlFilter":"||a.example/page^*^ref="},"id":10007,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["ref"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame","sub_frame"],"urlFilter":"||a.example/page^ref="},"id":10008,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["ref"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame","sub_frame"],"urlFilter":"||a.example^*^ref="},"id":10009,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["code"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame","sub_frame"],"urlFilter":"||b.example^*^code="},"id":10010,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["code"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame","sub_frame"],"urlFilter":"||shop.*^*^code="},"id":10011,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["code"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame","sub_frame"],"urlFilter":"||shop.*^code="},"id":10012,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["trace"]}}},"type":"redirect"},"condition":{"domainType":"thirdParty","excludedInitiatorDomains":["internal.example"],"resourceTypes":["xmlhttprequest"],"urlFilter":"||xhr.example^*^trace="},"id":10013,"priority":1}
+left out cancelledByBadFilter 1
+left out unsupportedModifier 13
+
+# The tracking codes that Aspis always removes
+> ! with built-in link rules
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["utm_source"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^utm_source="},"id":1,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["utm_medium"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^utm_medium="},"id":2,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["utm_campaign"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^utm_campaign="},"id":3,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["utm_term"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^utm_term="},"id":4,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["utm_content"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^utm_content="},"id":5,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["utm_id"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^utm_id="},"id":6,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["fbclid"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^fbclid="},"id":7,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["gclid"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^gclid="},"id":8,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["gbraid"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^gbraid="},"id":9,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["wbraid"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^wbraid="},"id":10,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["dclid"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^dclid="},"id":11,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["msclkid"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^msclkid="},"id":12,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["yclid"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^yclid="},"id":13,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["mc_cid"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^mc_cid="},"id":14,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["mc_eid"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^mc_eid="},"id":15,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["igshid"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^igshid="},"id":16,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["_hsenc"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^_hsenc="},"id":17,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["_hsmi"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^_hsmi="},"id":18,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["mkt_tok"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^mkt_tok="},"id":19,"priority":1}
+dnrRemoveParamRules {"action":{"redirect":{"transform":{"queryTransform":{"removeParams":["ref_src"]}}},"type":"redirect"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"^ref_src="},"id":20,"priority":1}
+
+# Conditions, on the Mac
+> !#if env_safari
+> ||safari.example^
+> !#else
+> ||other.example^
+> !#endif
+> !#if ext_ublock && ext_ubol && !cap_html_filtering
+> ||ublock.example^
+> !#endif
+> !#if adguard_app_safari || adguard_app_ios || adguard_app_mac
+> ||adguard.example^
+> !#endif
+> !#if env_mobile
+> ||phone.example^
+> !#endif
+> !#if (env_safari || env_mobile) && !(ext_ublock && env_mobile)
+> !#if env_mobile
+> ||inner.example^
+> !#else
+> ||nested.example^
+> !#endif
+> ||after.example^
+> !#endif
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?safari\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?ublock\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?nested\\.example[:/?#]"}}
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?after\\.example[:/?#]"}}
+dns blocks after.example
+dns blocks nested.example
+dns blocks safari.example
+dns blocks ublock.example
+
+# Conditions, on the phone
+> ! phone
+> !#if env_safari && env_mobile
+> ||phone.example^
+> !#else
+> ||mac.example^
+> !#endif
+ads {"action":{"type":"block"},"trigger":{"url-filter":"^[^:]+://+([^:/?#]+\\.)?phone\\.example[:/?#]"}}
+dns blocks phone.example
+
+# Left out: rules whose only websites cannot be read, or they would hold on all
+> ||a.example^$domain=..bad
+> ||a.example^$script,domain=a b.example
+> *$script,domain=site.example>>
+> ..bad##.ad
+> ..bad##.ad:has-text(x)
+> ..bad##+js(set, ads, false)
+left out unsupportedDomainConstraint 4
+
+# Left out: options that Aspis does not know or cannot follow
+> ||a.example^$strict3p
+> ||a.example^$cookie=session
+> ||a.example^$new-option
+> ||a.example^$1p,3p
+> $script
+> *$script,denyallow=google.*,domain=a.example
+> *$script,denyallow=~a.example
+> *$script,to=~google.*
+> *$script,to=/x/
+> *$script,to=a.example,header=x
+> ||b.example^$script,to=a.example
+> /^https:\/\/[a-z.]+\/x/$script,to=a.example
+> /^https:\/\/[a-z]+\.example\/x/$script,to=a.example
+> /^https:\/\/.+\.example\/x/$script,to=example
+> /\.example\/x/$script,to=example
+> /^https:\/\/[a-z]+\.xyz\/x/$script,to=top
+> /x/$removeparam=ref,to=a.example
+> $removeparam=ref,to=a.example,header=x
+> ||a.example^$removeparam=/^utm_/
+> @@*$script,denyallow=a.example,domain=b.example
+left out emptyPattern 1
+left out unsupportedModifier 19
+
+# Left out: regular expressions without an exact counterpart in Safari
+> /foo(?=bar)/$script
+> /foo(?!bar)/$script
+> /(?<=a)b/$script
+> /(a)\1/$script
+> /\bad/$script
+> /ad\b\/x/$script
+> /(?:ad|)/$script
+> /ad||banner/$script
+> /a|^/$script
+> /(?:a|b)+c/$script
+> /(?:a|b)*/$script
+> /a{4,2}/$script
+> /a{,2}/$script
+> /a{x}/$script
+> /x{1000}/$script
+> /a++/$script
+> /a**/$script
+> /*a/$script
+> /^*/$script
+> /$a/$script
+> /a^b/$script
+> /(ab/$script
+> /ab)/$script
+> /()/$script
+> /[]/$script
+> /[z-a]/$script
+> /[a-\d]/$script
+> /[a-j][k-z](?:a|b|c|d|e|f)(?:a|b|c|d|e|f)/$script
+left out unsupportedRegex 28
+
+# Left out: selectors that would do something else than they say
+> a.example##:matches-path(/news)
+> a.example##:has-text(x)
+> a.example##li:has-text()
+> a.example##li:has-text(x
+> a.example##li:upward(0)
+> a.example##li:upward(..)
+> a.example##li:remove() > a
+> a.example##li:remove():remove()
+> a.example##li:has(a:remove())
+> a.example##li:is(a:has-text(x))
+> a.example##.a:-abp-properties(top: 0)
+> a.example##.a,,.b:has-text(x)
+> a.example##.a:style(background: url(https://ads.example/))
+> a.example##.a:style(background: \75rl(x))
+> a.example##.a:style()
+> a.example##li:matches-css(top)
+> a.example##^responseheader(location)
+> a.example##^meta[http-equiv="refresh"]
+> a.example##^script:upward(2)
+> a.example#$#log hello
+left out htmlFilter 3
+left out unsupportedExtendedSyntax 1
+
+# Left out: redirects, policies and skips that the extension cannot do as asked
+> ||ads.example^$script,redirect=scorecardresearch.com/beacon.js,domain=a.example
+> ||ads.example^$script,redirect=none,domain=a.example
+> ||ads.example^$frame,redirect=noopjs,domain=a.example
+> ||ads.example^$frame,redirect-rule=noopframe
+> ||ads.example^$frame,script,redirect=noopframe
+> ||ads.example^$script,redirect=noopjs,method=post,domain=a.example
+> ||a.example^$csp=script-src 'self'
+> ||a.example^$csp=worker-src 'none'; script-src 'self'
+> ||a.example^$csp=worker-src blob:
+> ||a.example^$csp=sandbox
+> ||a.example^$csp=sandbox allow-scripts allow-same-origin allow-forms allow-popups
+> ||a.example/page^$csp=worker-src 'none'
+> ||a.example^$csp=worker-src 'none',method=get
+> ||a.example^$csp
+> ||t.example^$urlskip=
+> ||t.example^$urlskip=?url +other
+> ||t.example^$media,urlskip=?url
+> ||t.example^$urlskip=?url,domain=a.example
+> ||t.example^$urlskip=?url,to=~a.example
+> ||t.example^$urlskip=?url,method=get
+> ||t.example^$urlskip=&0
+left out unsupportedModifier 21
+
+# Left out: scriptlets that Aspis does not have, or not with these arguments
+> a.example##+js(unknown-evil-eval)
+> a.example##+js(set, freeText, someArbitraryString)
+> a.example##+js(set, adFn, true, runAt, later)
+> a.example##+js(set, adFn, true, as, nonsense)
+> a.example##+js(set-cookie, consent, {"a":1})
+> a.example##+js(set-cookie, consent, accept, /deep/path)
+> a.example##+js(trusted-set-cookie, cb, x, 2weeks)
+> a.example##+js(no-fetch-if, ads, weirdBody)
+> a.example##+js(no-fetch-if)
+> a.example##+js(no-fetch-if, adsbygoogle, , , throttle, 40)
+> a.example##+js(rmnt, script, /adbl/, sedCount, 1)
+> a.example##+js(rmnt, script, /a{2/, }/g, excludes, /^self/)
+> a.example##+js(ra, onclick, [onclick], sometimes)
+> a.example##+js(json-prune, ads, , stackNeedle)
+> a.example##+js(aeld, click, atob, runAt, idle)
+> a.example##+js(trusted-click-element)
+> a.example##+js(trusted-click-element, 1000)
+> a.example##+js(trusted-click-element, '.a, , .b')
+> a.example##+js(trusted-click-element, 'button:nonsense(x)')
+> a.example##+js(trusted-click-element, #host >>>)
+> a.example##+js(trusted-click-element, xpath:)
+> a.example##+js(trusted-click-element, .a, 1000)
+> a.example##+js(trusted-click-element, .a, sessionStorage:x)
+> a.example##+js(trusted-click-element, .a, , soon)
+> a.example##+js(trusted-click-element, .a, , , reloadAfterClick:200)
+> a.example##+js(trusted-set-local-storage-item, consent)
+> a.example##+js(trusted-set-local-storage-item, , x)
+> a.example##+js(trusted-set-local-storage-item, consent, x, , renew, 1)
+> *##+js(set, everywhere, 1)
+left out scriptlets 28
+
+# Left out: code, even from a trusted list
+> a.example##+js(trusted-replace-argument, eval, 0, repl:/true/false/)
+> a.example##+js(trusted-replace-argument, eval, 0, 'json:"alert()"')
+> a.example##+js(trusted-replace-argument, setTimeout, 0, alert())
+> a.example##+js(trusted-replace-argument, document.write, 0, <p>)
+> a.example##+js(trusted-replace-argument, Element.prototype.setAttribute, 1, alert())
+> a.example##+js(set-attr, a, onclick, true)
+> a.example##+js(trusted-set-attr, a, OnLoad, true)
+> a.example##+js(trusted-set-attr, a, srcdoc, true)
+> a.example##+js(trusted-edit-inbound-object, JSON.parse, 0, =call([null\,"alert"]))
+left out scriptlets 9
+
+# Left out: what only trusted lists may do, such as storing text to recognise someone by
+> ! list: privacy-list
+> a.example##+js(trusted-replace-fetch-response, /balance/, "0", /api/)
+> a.example##+js(trusted-replace-xhr-response, /balance/, "0", /api/)
+> a.example##+js(trusted-set-cookie, session, hijacked)
+> a.example##+js(trusted-click-element, .pay)
+> a.example##+js(trusted-set-local-storage-item, a, x)
+> a.example##+js(set-cookie, a, id-4711)
+> a.example##+js(set-cookie, a, 9999999999999)
+> a.example##+js(set-cookie, a, 1; Domain=.evil.example)
+> a.example##+js(set-cookie-reload, a, id-4711)
+> a.example##+js(set-local-storage-item, a, id-4711)
+> a.example##+js(set-session-storage-item, a, id-4711)
+> a.example##+js(set-attr, a, title, free text)
+> ||t.example^$urlskip=?url
+left out scriptlets 12
+left out unsupportedModifier 1

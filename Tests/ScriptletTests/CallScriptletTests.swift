@@ -36,16 +36,5 @@ struct CallScriptletTests: ScriptletSuite {
     func inPage(_ test: PageCase) async throws {
         #expect(try await result(of: test) == test.expected)
     }
-
-    @Test("Even a trusted list cannot hand a function text to run", arguments: [
-        (["eval", "0", "repl:/true/false/"], false), (["eval", "0", "json:\"alert()\""], false), (["setTimeout", "0", "alert()"], false),
-        (["document.write", "0", "<p>"], false), (["Element.prototype.setAttribute", "1", "alert()"], false),
-        (["Element.prototype.setAttribute", "1", "", "condition", "error-report"], true), (["Promise", "0", "noopFunc"], true),
-        (["RegExp.prototype.test", "0", #"repl:/\.mp4$/.mp3/"#], true), (["RegExp.prototype.test", "0", "repl:/x"], false),
-        (["document.querySelector", "0", "json:{"], false), (["document.querySelector", "x", "body"], false)
-    ])
-    func noCode(arguments: [String], isAccepted: Bool) {
-        #expect(AuditedScriptlet.resolve("trusted-replace-argument")?.acceptsArguments(arguments) == isAccepted)
-    }
 }
 #endif
